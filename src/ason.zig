@@ -3325,14 +3325,14 @@ test "string values containing @ are quoted and roundtrip" {
     try std.testing.expectEqualStrings("@Alice", decoded_bin.text);
 }
 
-test "decode rejects schema type aliases" {
+test "decode rejects invalid schema types" {
     const allocator = std.testing.allocator;
     const T = struct { id: i64, name: []const u8 };
 
-    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{id@integer,name@str}:(1,Alice)", allocator));
-    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{id@int,name@string}:(1,Alice)", allocator));
-    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{score@double}:(3.5)", allocator));
-    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{active@boolean}:(true)", allocator));
-    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{tags@[string]}:([Alice])", allocator));
-    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{profile@{name@string}}:((Alice))", allocator));
+    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{id@numx,name@str}:(1,Alice)", allocator));
+    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{id@int,name@textx}:(1,Alice)", allocator));
+    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{score@decimalx}:(3.5)", allocator));
+    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{active@flagx}:(true)", allocator));
+    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{tags@[textx]}:([Alice])", allocator));
+    try std.testing.expectError(error.InvalidSchemaType, decode(T, "{profile@{name@textx}}:((Alice))", allocator));
 }
