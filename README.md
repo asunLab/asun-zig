@@ -24,8 +24,8 @@ const decoded = try ason.decode(MyStruct, ason_str, allocator);      // ASON tex
 const vec_str = try ason.encode([]const MyStruct, slice, allocator); // []struct → ASON text
 const vec     = try ason.decode([]MyStruct, ason_str, allocator);    // ASON text → []struct
 
-// Text format with type annotations
-const typed = try ason.encodeTyped(MyStruct, value, allocator);      // with @int/@str/@bool hints
+// Text format with scalar type hints
+const typed = try ason.encodeTyped(MyStruct, value, allocator);      // with @int/@str/@bool scalar hints
 const typed_vec = try ason.encodeTyped([]const MyStruct, slice, allocator);
 
 // Binary format (zero-copy decode)
@@ -47,7 +47,7 @@ const from = try ason.jsonDecode(MyStruct, json_str, allocator);
 {field1,field2,nested@{a,b},items}:(value1,value2,(a_val,b_val),[item1,item2])
 ```
 
-- Schema header in `{}` — field names, optional `@type` hints
+- Schema header in `{}` — field names, `@` field bindings, and optional scalar `@type` hints
 - Data in `()` — positional values matching schema order
 - Arrays in `[]`
 - Nested structs in `()`

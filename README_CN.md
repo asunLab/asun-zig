@@ -24,7 +24,7 @@ const decoded = try ason.decode(MyStruct, ason_str, allocator);      // ASON 文
 const vec_str = try ason.encode([]const MyStruct, slice, allocator); // []struct → ASON 文本
 const vec     = try ason.decode([]MyStruct, ason_str, allocator);    // ASON 文本 → []struct
 
-// 带类型标注的文本格式
+// 带基本类型提示的文本格式
 const typed = try ason.encodeTyped(MyStruct, value, allocator);
 const typed_vec = try ason.encodeTyped([]const MyStruct, slice, allocator);
 
@@ -47,7 +47,7 @@ const from = try ason.jsonDecode(MyStruct, json_str, allocator);
 {字段1,字段2,嵌套@{a,b},列表}:(值1,值2,(a值,b值),[项1,项2])
 ```
 
-- `{}` 中为 schema 头 — 字段名，可选 `@type` 类型提示
+- `{}` 中为 schema 头 — 字段名、`@` 字段绑定，以及可选的 `@type` 基本类型提示
 - `()` 中为数据 — 位置化值，与 schema 顺序对应
 - `[]` 中为数组
 - 嵌套结构体用 `()`
