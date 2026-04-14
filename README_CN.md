@@ -1,13 +1,13 @@
-# ASON-Zig
+# ASUN-Zig
 
-高性能 [ASON](https://github.com/ason-lab/ason)（Array-Schema Object Notation）Zig 实现。
+高性能 [ASUN](https://github.com/asun-lab/asun)（Array-Schema Unified Notation）Zig 实现。
 
 零拷贝二进制解码、SIMD 加速文本处理、编译期类型派发零运行时反射开销。
 
 ## 特性
 
-- **ASON 文本格式** — 人类可读，带 schema 头和位置化元组数据
-- **ASON 二进制格式** — 超紧凑线缆格式，字符串零拷贝解码
+- **ASUN 文本格式** — 人类可读，带 schema 头和位置化元组数据
+- **ASUN 二进制格式** — 超紧凑线缆格式，字符串零拷贝解码
 - **JSON** — 内建极简 JSON 编解码，用于性能对比
 - **SIMD 加速** — `@Vector(16, u8)` 加速字符串扫描、空白跳过、批量拷贝
 - **编译期** — 所有类型派发通过 `@typeInfo` 在编译期完成，运行时零反射开销
@@ -16,27 +16,27 @@
 ## API
 
 ```zig
-const ason = @import("ason");
+const asun = @import("asun");
 
 // 文本格式
-const encoded = try ason.encode(MyStruct, value, allocator);         // struct → ASON 文本
-const decoded = try ason.decode(MyStruct, ason_str, allocator);      // ASON 文本 → struct
-const vec_str = try ason.encode([]const MyStruct, slice, allocator); // []struct → ASON 文本
-const vec     = try ason.decode([]MyStruct, ason_str, allocator);    // ASON 文本 → []struct
+const encoded = try asun.encode(MyStruct, value, allocator);         // struct → ASUN 文本
+const decoded = try asun.decode(MyStruct, asun_str, allocator);      // ASUN 文本 → struct
+const vec_str = try asun.encode([]const MyStruct, slice, allocator); // []struct → ASUN 文本
+const vec     = try asun.decode([]MyStruct, asun_str, allocator);    // ASUN 文本 → []struct
 
 // 带基本类型提示的文本格式
-const typed = try ason.encodeTyped(MyStruct, value, allocator);
-const typed_vec = try ason.encodeTyped([]const MyStruct, slice, allocator);
+const typed = try asun.encodeTyped(MyStruct, value, allocator);
+const typed_vec = try asun.encodeTyped([]const MyStruct, slice, allocator);
 
 // 二进制格式（零拷贝解码）
-const bin = try ason.encodeBinary(MyStruct, value, allocator);       // struct → 二进制
-const val = try ason.decodeBinary(MyStruct, bin_data, allocator);    // 二进制 → struct（字符串零拷贝）
-const bin_vec = try ason.encodeBinary([]const MyStruct, slice, allocator);
-const vec2    = try ason.decodeBinary([]MyStruct, bin_data, allocator);
+const bin = try asun.encodeBinary(MyStruct, value, allocator);       // struct → 二进制
+const val = try asun.decodeBinary(MyStruct, bin_data, allocator);    // 二进制 → struct（字符串零拷贝）
+const bin_vec = try asun.encodeBinary([]const MyStruct, slice, allocator);
+const vec2    = try asun.decodeBinary([]MyStruct, bin_data, allocator);
 
 // JSON（极简实现，用于性能对比）
-const json = try ason.jsonEncode(MyStruct, value, allocator);
-const from = try ason.jsonDecode(MyStruct, json_str, allocator);
+const json = try asun.jsonEncode(MyStruct, value, allocator);
+const from = try asun.jsonDecode(MyStruct, json_str, allocator);
 ```
 
 ## 线缆格式
@@ -74,9 +74,9 @@ const from = try ason.jsonDecode(MyStruct, json_str, allocator);
 
 测试环境：Apple M 系列 (arm64)，Zig 0.15.2 ReleaseFast 编译：
 
-### 序列化速度（ASON 对比 JSON）
+### 序列化速度（ASUN 对比 JSON）
 
-| 负载            | JSON     | ASON 文本           | ASON 二进制         |
+| 负载            | JSON     | ASUN 文本           | ASUN 二进制         |
 | --------------- | -------- | ------------------- | ------------------- |
 | 扁平结构 × 100  | 5.15ms   | 2.49ms (**2.1倍**)  | 0.75ms (**6.8倍**)  |
 | 扁平结构 × 1000 | 20.99ms  | 11.05ms (**1.9倍**) | 2.98ms (**7.1倍**)  |
@@ -85,7 +85,7 @@ const from = try ason.jsonDecode(MyStruct, json_str, allocator);
 
 ### 反序列化速度
 
-| 负载            | JSON     | ASON 文本           | ASON 二进制         |
+| 负载            | JSON     | ASUN 文本           | ASUN 二进制         |
 | --------------- | -------- | ------------------- | ------------------- |
 | 扁平结构 × 100  | 5.70ms   | 2.53ms (**2.3倍**)  | 0.32ms (**17.7倍**) |
 | 扁平结构 × 1000 | 25.38ms  | 16.86ms (**1.5倍**) | 1.08ms (**23.5倍**) |
@@ -94,14 +94,14 @@ const from = try ason.jsonDecode(MyStruct, json_str, allocator);
 
 ### 单结构体往返（编码 + 解码）
 
-| 结构体         | JSON   | ASON 文本          | ASON 二进制        |
+| 结构体         | JSON   | ASUN 文本          | ASUN 二进制        |
 | -------------- | ------ | ------------------ | ------------------ |
 | 扁平 (8字段)   | 441ns  | 233ns (**1.9倍**)  | 32ns (**14.0倍**)  |
 | 深层嵌套 (5层) | 1601ns | 1267ns (**1.3倍**) | 152ns (**10.5倍**) |
 
 ### 体积缩减
 
-| 负载        | JSON        | ASON 文本               | ASON 二进制             |
+| 负载        | JSON        | ASUN 文本               | ASUN 二进制             |
 | ----------- | ----------- | ----------------------- | ----------------------- |
 | 扁平 × 1000 | 121,675 B   | 56,716 B (**缩小53%**)  | 74,454 B (**缩小39%**)  |
 | 5层 × 100   | 438,011 B   | 195,711 B (**缩小55%**) | 225,434 B (**缩小49%**) |
@@ -109,14 +109,14 @@ const from = try ason.jsonDecode(MyStruct, json_str, allocator);
 
 ### 吞吐量（1000 条记录 × 100 次迭代）
 
-| 操作     | JSON                   | ASON                                |
+| 操作     | JSON                   | ASUN                                |
 | -------- | ---------------------- | ----------------------------------- |
 | 序列化   | 510万 条/秒 (592 MB/s) | 950万 条/秒 (515 MB/s) — **1.86倍** |
 | 反序列化 | 410万 条/秒            | 970万 条/秒 — **2.35倍**            |
 
 ## 支持的类型
 
-| Zig 类型     | ASON 文本              | ASON 二进制      |
+| Zig 类型     | ASUN 文本              | ASUN 二进制      |
 | ------------ | ---------------------- | ---------------- |
 | `bool`       | `true` / `false`       | 1 字节           |
 | `i8`..`i64`  | 十进制整数             | 小端定宽         |
@@ -154,15 +154,15 @@ zig build test
 const User = struct { id: i64, name: []const u8, active: bool };
 
 // 编码
-const s = try ason.encode(User, .{ .id = 1, .name = "Alice", .active = true }, alloc);
+const s = try asun.encode(User, .{ .id = 1, .name = "Alice", .active = true }, alloc);
 // → "{id,name,active}:(1,Alice,true)"
 
 // 解码
-const u = try ason.decode(User, s, alloc);
+const u = try asun.decode(User, s, alloc);
 
 // 二进制（零拷贝）
-const bin = try ason.encodeBinary(User, user, alloc);  // 22 字节
-const u2 = try ason.decodeBinary(User, bin, alloc);    // 字符串零拷贝
+const bin = try asun.encodeBinary(User, user, alloc);  // 22 字节
+const u2 = try asun.decodeBinary(User, bin, alloc);    // 字符串零拷贝
 ```
 
 ### 键值集合
@@ -195,7 +195,7 @@ const Region = struct {
 
 ## 许可证
 
-与上级 ASON 项目相同。
+与上级 ASUN 项目相同。
 
 ## Contributors
 
@@ -205,8 +205,8 @@ const Region = struct {
 
 在当前机器上使用 Zig `0.15.2` 实测：
 
-- 扁平 1,000 条记录：ASON 文本序列化 `19.33ms`，JSON `44.37ms`；反序列化 ASON `51.20ms`，JSON `84.57ms`
-- 扁平 10,000 条记录：ASON 文本序列化 `32.15ms`，JSON `76.36ms`；反序列化 ASON `53.05ms`，JSON `106.99ms`
-- 深层 100 条 company 数据：ASON 文本序列化 `73.93ms`，JSON `152.48ms`；反序列化 ASON `187.64ms`，JSON `345.06ms`
-- 1,000 条记录吞吐总结：ASON 文本序列化比 JSON 快 `1.84x`，反序列化快 `2.47x`
+- 扁平 1,000 条记录：ASUN 文本序列化 `19.33ms`，JSON `44.37ms`；反序列化 ASUN `51.20ms`，JSON `84.57ms`
+- 扁平 10,000 条记录：ASUN 文本序列化 `32.15ms`，JSON `76.36ms`；反序列化 ASUN `53.05ms`，JSON `106.99ms`
+- 深层 100 条 company 数据：ASUN 文本序列化 `73.93ms`，JSON `152.48ms`；反序列化 ASUN `187.64ms`，JSON `345.06ms`
+- 1,000 条记录吞吐总结：ASUN 文本序列化比 JSON 快 `1.84x`，反序列化快 `2.47x`
 - 二进制路径优势更明显：在 10,000 条扁平记录上，BIN 序列化 `12.11ms`，JSON `76.36ms`；BIN 反序列化 `4.95ms`，JSON `106.99ms`

@@ -1,5 +1,5 @@
 const std = @import("std");
-const ason = @import("ason");
+const asun = @import("asun");
 const testing = std.testing;
 
 // Helper to free decoded struct string fields
@@ -89,9 +89,9 @@ test "cross: trailing fields vec" {
         .{ .id = 1, .name = "Alice", .age = 30, .active = true, .score = 95.5 },
         .{ .id = 2, .name = "Bob", .age = 25, .active = false, .score = 87.0 },
     };
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
@@ -106,9 +106,9 @@ test "cross: trailing fields single" {
     const Src = struct { id: i64, name: []const u8, age: i32, active: bool };
     const Dst = struct { id: i64, name: []const u8 };
     const s = Src{ .id = 99, .name = "Zara", .age = 40, .active = true };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 99), d.id);
     try testing.expectEqualStrings("Zara", d.name);
@@ -122,9 +122,9 @@ test "cross: skip trailing arrays" {
     const tags = [_][]const u8{ "go", "rust" };
     const scores = [_]i64{ 90, 85 };
     const s = Src{ .id = 1, .name = "Alice", .tags = &tags, .scores = &scores };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
     try testing.expectEqualStrings("Alice", d.name);
@@ -138,9 +138,9 @@ test "cross: nested fewer fields" {
     const DstInner = struct { x: i64, y: i64 };
     const DstOuter = struct { name: []const u8, inner: DstInner };
     const s = SrcOuter{ .name = "test", .inner = .{ .x = 10, .y = 20, .z = 3.14, .w = true }, .flag = true };
-    const data = try ason.encode(SrcOuter, s, alloc);
+    const data = try asun.encode(SrcOuter, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(DstOuter, data, alloc);
+    const d = try asun.decode(DstOuter, data, alloc);
     defer freeStructStrings(DstOuter, &d, alloc);
     try testing.expectEqualStrings("test", d.name);
     try testing.expectEqual(@as(i64, 10), d.inner.x);
@@ -166,9 +166,9 @@ test "cross: vec nested skip" {
         .{ .name = "Alpha", .tasks = &tasks1 },
         .{ .name = "Beta", .tasks = &tasks2 },
     };
-    const data = try ason.encode([]const SrcProj, &src, alloc);
+    const data = try asun.encode([]const SrcProj, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]DstProj, data, alloc);
+    const dst = try asun.decode([]DstProj, data, alloc);
     defer freeSlice(DstProj, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectEqualStrings("Alpha", dst[0].name);
@@ -196,9 +196,9 @@ test "cross: deep 3 levels" {
         .child = .{ .name = "mid", .sub = .{ .a = 42, .b = "hello", .c = true }, .code = 7 },
         .extra = "dropped",
     };
-    const data = try ason.encode(L1F, s, alloc);
+    const data = try asun.encode(L1F, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(L1T, data, alloc);
+    const d = try asun.decode(L1T, data, alloc);
     defer freeStructStrings(L1T, &d, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
     try testing.expectEqualStrings("mid", d.child.name);
@@ -211,9 +211,9 @@ test "cross: field reorder" {
     const ABC = struct { a: i64, b: []const u8, c: bool };
     const CAB = struct { c: bool, a: i64, b: []const u8 };
     const s = ABC{ .a = 1, .b = "hi", .c = true };
-    const data = try ason.encode(ABC, s, alloc);
+    const data = try asun.encode(ABC, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(CAB, data, alloc);
+    const d = try asun.decode(CAB, data, alloc);
     defer freeStructStrings(CAB, &d, alloc);
     try testing.expectEqual(@as(i64, 1), d.a);
     try testing.expectEqualStrings("hi", d.b);
@@ -229,9 +229,9 @@ test "cross: reorder and drop" {
         .{ .id = 1, .name = "A", .score = 9.5, .active = true, .level = 3 },
         .{ .id = 2, .name = "B", .score = 8.0, .active = false, .level = 1 },
     };
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectApproxEqAbs(@as(f64, 9.5), dst[0].score, 1e-10);
@@ -246,9 +246,9 @@ test "cross: target extra fields" {
     const Src = struct { id: i64, name: []const u8 };
     const Dst = struct { id: i64, name: []const u8, missing: bool = false, extra: f64 = 0.0 };
     const s = Src{ .id = 42, .name = "Alice" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 42), d.id);
     try testing.expectEqualStrings("Alice", d.name);
@@ -262,9 +262,9 @@ test "cross: optional skip" {
     const Src = struct { id: i64, label: ?[]const u8, score: ?f64, flag: bool };
     const Dst = struct { id: i64, label: ?[]const u8 };
     const s = Src{ .id = 1, .label = "hello", .score = 95.5, .flag = true };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
     try testing.expectEqualStrings("hello", d.label.?);
@@ -275,9 +275,9 @@ test "cross: optional nil skip" {
     const Src = struct { id: i64, label: ?[]const u8, score: ?f64, flag: bool };
     const Dst = struct { id: i64, label: ?[]const u8 };
     const s = Src{ .id = 2, .label = null, .score = null, .flag = false };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 2), d.id);
     try testing.expect(d.label == null);
@@ -289,9 +289,9 @@ test "cross: skip special string" {
     const Src = struct { id: i64, name: []const u8, bio: []const u8 };
     const Dst = struct { id: i64 };
     const s = Src{ .id = 1, .name = "comma,here", .bio = "paren(test) and \"quotes\"" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
 }
 
@@ -308,9 +308,9 @@ test "cross: skip trailing arrays vec" {
         .{ .id = 1, .nums = &nums1, .tags = &tags1 },
         .{ .id = 2, .nums = &nums2, .tags = &tags2 },
     };
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer alloc.free(dst);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
@@ -322,9 +322,9 @@ test "cross: float roundtrip" {
     const alloc = testing.allocator;
     const S = struct { id: i64, value: f64 };
     const s = S{ .id = 1, .value = 3.14159 };
-    const data = try ason.encode(S, s, alloc);
+    const data = try asun.encode(S, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(S, data, alloc);
+    const d = try asun.decode(S, data, alloc);
     try testing.expectApproxEqAbs(@as(f64, 3.14159), d.value, 1e-10);
 }
 
@@ -334,9 +334,9 @@ test "cross: negative skip" {
     const Src = struct { a: i64, b: i64, c: f64, d: []const u8 };
     const Dst = struct { a: i64, b: i64 };
     const s = Src{ .a = -1, .b = -999999, .c = -3.14, .d = "neg" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, -1), d.a);
     try testing.expectEqual(@as(i64, -999999), d.b);
 }
@@ -347,9 +347,9 @@ test "cross: empty string" {
     const Src = struct { id: i64, name: []const u8, bio: []const u8 };
     const Dst = struct { id: i64 };
     const s = Src{ .id = 1, .name = "", .bio = "" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
 }
 
@@ -366,10 +366,10 @@ test "cross: entry list" {
     };
 
     const s = Src{ .id = 1, .name = "Alice", .attrs = &attrs };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
 
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
 
     try testing.expectEqual(@as(i64, 1), d.id);
@@ -385,7 +385,7 @@ test "cross: entry list from typed text" {
     const Dst = struct { name: []const u8, attrs: []AttrEntry };
     const input = "{name@str,attrs@[{key@str,value@int}]}:(Alice,[(age,30),(score,95)])";
 
-    const d = try ason.decode(Dst, input, alloc);
+    const d = try asun.decode(Dst, input, alloc);
     defer freeStructStrings(Dst, &d, alloc);
 
     try testing.expectEqualStrings("Alice", d.name);
@@ -401,8 +401,8 @@ test "cross: complex entry list from typed text" {
     const Dst = struct { groups: []GroupEntry };
     const input = "{groups@[{key@str,value@[{name@str,age@int}]}]}:([(teamA,[(Alice,30),(Bob,28)]),(teamB,[(Carol,41)])])";
 
-    const d = try ason.decode(Dst, input, alloc);
-    defer ason.freeDecoded(Dst, d, alloc);
+    const d = try asun.decode(Dst, input, alloc);
+    defer asun.freeDecoded(Dst, d, alloc);
 
     try testing.expectEqual(@as(usize, 2), d.groups.len);
     try testing.expectEqualStrings("teamA", d.groups[0].key);
@@ -417,9 +417,9 @@ test "cross: typed vec" {
     const Src = struct { id: i64, name: []const u8, age: i32, active: bool, score: f64 };
     const Dst = struct { id: i64, name: []const u8 };
     const src = [_]Src{.{ .id = 1, .name = "Alice", .age = 30, .active = true, .score = 95.5 }};
-    const data = try ason.encodeTyped([]const Src, &src, alloc);
+    const data = try asun.encodeTyped([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 1), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
@@ -432,9 +432,9 @@ test "cross: typed single" {
     const Src = struct { id: i64, name: []const u8, age: i32, active: bool };
     const Dst = struct { id: i64, name: []const u8 };
     const s = Src{ .id = 42, .name = "Bob", .age = 25, .active = false };
-    const data = try ason.encodeTyped(Src, s, alloc);
+    const data = try asun.encodeTyped(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 42), d.id);
     try testing.expectEqualStrings("Bob", d.name);
@@ -452,9 +452,9 @@ test "cross: nested vec trailing outer" {
         .{ .ID = 2, .Name = "Bob", .Age = 25, .Gender = false },
     };
     const src = [_]Full{.{ .details = &details, .code = 42, .label = "test" }};
-    const data = try ason.encode([]const Full, &src, alloc);
+    const data = try asun.encode([]const Full, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Thin, data, alloc);
+    const dst = try asun.decode([]Thin, data, alloc);
     defer freeSlice(Thin, dst, alloc);
     try testing.expectEqual(@as(usize, 1), dst.len);
     try testing.expectEqual(@as(usize, 2), dst[0].details.len);
@@ -473,9 +473,9 @@ test "cross: skip bools" {
         .{ .id = 1, .a = true, .b = false, .c = true },
         .{ .id = 2, .a = false, .b = true, .c = false },
     };
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer alloc.free(dst);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
@@ -488,9 +488,9 @@ test "cross: pick middle" {
     const Src = struct { a: i64, b: []const u8, c: f64, d: bool, e: i64 };
     const Dst = struct { c: f64 };
     const s = Src{ .a = 1, .b = "hi", .c = 3.14, .d = true, .e = 99 };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectApproxEqAbs(@as(f64, 3.14), d.c, 1e-10);
 }
 
@@ -500,9 +500,9 @@ test "cross: pick last" {
     const Src = struct { a: i64, b: []const u8, c: f64, d: bool, e: i64 };
     const Dst = struct { e: i64 };
     const s = Src{ .a = 1, .b = "hi", .c = 3.14, .d = true, .e = 42 };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 42), d.e);
 }
 
@@ -512,9 +512,9 @@ test "cross: no overlap" {
     const Src = struct { x: i64, y: []const u8 };
     const Dst = struct { p: i64 = 0, q: []const u8 = "" };
     const s = Src{ .x = 1, .y = "hello" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 0), d.p);
     try testing.expectEqualStrings("", d.q);
 }
@@ -534,9 +534,9 @@ test "cross: nested array structs" {
         .{ .name = "Carol", .skills = &sk2, .years = 3, .rating = 3.8 },
     };
     const s = Team{ .lead = "Alice", .workers = &workers, .budget = 100000 };
-    const data = try ason.encode(Team, s, alloc);
+    const data = try asun.encode(Team, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(TThin, data, alloc);
+    const d = try asun.decode(TThin, data, alloc);
     defer freeStructStrings(TThin, &d, alloc);
     try testing.expectEqualStrings("Alice", d.lead);
     try testing.expectEqual(@as(usize, 2), d.workers.len);
@@ -552,9 +552,9 @@ test "cross: typed mixed" {
     const Src = struct { a: i64, b: []const u8, c: f64, d: bool };
     const Dst = struct { b: []const u8, d: bool };
     const s = Src{ .a = 1, .b = "test", .c = 2.5, .d = true };
-    const data = try ason.encodeTyped(Src, s, alloc);
+    const data = try asun.encodeTyped(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqualStrings("test", d.b);
     try testing.expect(d.d);
@@ -566,9 +566,9 @@ test "cross: many trailing" {
     const Src = struct { f1: i64, f2: []const u8, f3: bool, f4: i64, f5: []const u8, f6: bool, f7: i64, f8: []const u8, f9: bool, f10: i64 };
     const Dst = struct { f1: i64 };
     const s = Src{ .f1 = 42, .f2 = "a", .f3 = true, .f4 = 4, .f5 = "b", .f6 = false, .f7 = 7, .f8 = "c", .f9 = true, .f10 = 10 };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 42), d.f1);
 }
 
@@ -578,24 +578,24 @@ test "cross: vec single row" {
     const Src = struct { id: i64, name: []const u8, active: bool };
     const Dst = struct { id: i64, name: []const u8 };
     const src = [_]Src{.{ .id = 1, .name = "Alice", .active = true }};
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 1), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
     try testing.expectEqualStrings("Alice", dst[0].name);
 }
 
-// Dim 28: ASON-like syntax in strings
-test "cross: ason syntax string" {
+// Dim 28: ASUN-like syntax in strings
+test "cross: asun syntax string" {
     const alloc = testing.allocator;
     const Src = struct { id: i64, data: []const u8, code: []const u8 };
     const Dst = struct { id: i64 };
     const s = Src{ .id = 1, .data = "{a,b}:(1,2)", .code = "[(x,y)]" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
 }
 
@@ -605,9 +605,9 @@ test "cross: unicode trailing" {
     const Src = struct { id: i64, name: []const u8, bio: []const u8 };
     const Dst = struct { id: i64 };
     const s = Src{ .id = 1, .name = "日本語テスト", .bio = "中文描述" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
 }
 
@@ -617,15 +617,15 @@ test "cross: roundtrip abba" {
     const A = struct { id: i64, name: []const u8, active: bool };
     const B = struct { id: i64, name: []const u8 };
     const a = A{ .id = 1, .name = "test", .active = true };
-    const da = try ason.encode(A, a, alloc);
+    const da = try asun.encode(A, a, alloc);
     defer alloc.free(da);
-    const b = try ason.decode(B, da, alloc);
+    const b = try asun.decode(B, da, alloc);
     defer freeStructStrings(B, &b, alloc);
     try testing.expectEqual(@as(i64, 1), b.id);
     try testing.expectEqualStrings("test", b.name);
-    const db = try ason.encode(B, b, alloc);
+    const db = try asun.encode(B, b, alloc);
     defer alloc.free(db);
-    const a2 = try ason.decode(A, db, alloc);
+    const a2 = try asun.decode(A, db, alloc);
     defer freeStructStrings(A, &a2, alloc);
     try testing.expectEqual(@as(i64, 1), a2.id);
     try testing.expectEqualStrings("test", a2.name);
@@ -642,9 +642,9 @@ test "cross: empty array middle" {
         .{ .id = 1, .items = &[_][]const u8{}, .score = 10 },
         .{ .id = 2, .items = &items2, .score = 20 },
     };
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
@@ -661,9 +661,9 @@ test "cross: skip nested tuple" {
     const Src = struct { id: i64, inner: Inner, tail: []const u8 };
     const Dst = struct { id: i64 };
     const s = Src{ .id = 1, .inner = .{ .a = 10, .b = "nested" }, .tail = "end" };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     try testing.expectEqual(@as(i64, 1), d.id);
 }
 
@@ -676,9 +676,9 @@ test "cross: many rows" {
     for (0..100) |i| {
         src[i] = .{ .id = @intCast(i), .name = "user", .active = i % 2 == 0 };
     }
-    const data = try ason.encode([]const Src, &src, alloc);
+    const data = try asun.encode([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 100), dst.len);
     for (0..100) |i| {
@@ -696,9 +696,9 @@ test "cross: typed subset reorder" {
         .{ .id = 1, .name = "A", .score = 9.5, .active = true, .level = 3 },
         .{ .id = 2, .name = "B", .score = 8.0, .active = false, .level = 1 },
     };
-    const data = try ason.encodeTyped([]const Src, &src, alloc);
+    const data = try asun.encodeTyped([]const Src, &src, alloc);
     defer alloc.free(data);
-    const dst = try ason.decode([]Dst, data, alloc);
+    const dst = try asun.decode([]Dst, data, alloc);
     defer freeSlice(Dst, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectApproxEqAbs(@as(f64, 9.5), dst[0].score, 1e-10);
@@ -713,9 +713,9 @@ test "cross: zero value" {
     const Src = struct { id: i64, name: []const u8, active: bool, score: f64 };
     const Dst = struct { id: i64, name: []const u8 };
     const s = Src{ .id = 0, .name = "", .active = false, .score = 0.0 };
-    const data = try ason.encode(Src, s, alloc);
+    const data = try asun.encode(Src, s, alloc);
     defer alloc.free(data);
-    const d = try ason.decode(Dst, data, alloc);
+    const d = try asun.decode(Dst, data, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 0), d.id);
     try testing.expectEqualStrings("", d.name);
@@ -726,7 +726,7 @@ test "matrix: partial overlap typed" {
     const alloc = testing.allocator;
     const Dst = struct { id: i64, score: f64 };
     const input = "{id,name,score,active}:(42,Alice,9.5,true)";
-    const d = try ason.decode(Dst, input, alloc);
+    const d = try asun.decode(Dst, input, alloc);
     try testing.expectEqual(@as(i64, 42), d.id);
     try testing.expectApproxEqAbs(@as(f64, 9.5), d.score, 1e-10);
 }
@@ -735,7 +735,7 @@ test "matrix: partial overlap untyped" {
     const alloc = testing.allocator;
     const Dst = struct { id: i64, score: f64 };
     const input = "{id,name,score,active}:(42,Alice,9.5,true)";
-    const d = try ason.decode(Dst, input, alloc);
+    const d = try asun.decode(Dst, input, alloc);
     try testing.expectEqual(@as(i64, 42), d.id);
     try testing.expectApproxEqAbs(@as(f64, 9.5), d.score, 1e-10);
 }
@@ -745,7 +745,7 @@ test "matrix: no overlap typed" {
     const alloc = testing.allocator;
     const Dst = struct { foo: i64 = 0, bar: []const u8 = "" };
     const input = "{id,name}:(42,Alice)";
-    const d = try ason.decode(Dst, input, alloc);
+    const d = try asun.decode(Dst, input, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 0), d.foo);
     try testing.expectEqualStrings("", d.bar);
@@ -755,7 +755,7 @@ test "matrix: no overlap untyped" {
     const alloc = testing.allocator;
     const Dst = struct { foo: i64 = 0, bar: []const u8 = "" };
     const input = "{id,name}:(42,Alice)";
-    const d = try ason.decode(Dst, input, alloc);
+    const d = try asun.decode(Dst, input, alloc);
     defer freeStructStrings(Dst, &d, alloc);
     try testing.expectEqual(@as(i64, 0), d.foo);
     try testing.expectEqualStrings("", d.bar);
@@ -768,7 +768,7 @@ test "matrix: nested optional typed" {
     const User = struct { id: i64, profile: Profile };
     const input =
         "[{id@int,profile@{name@str,nick@str?,score@float?},active@bool}]:(1,(Alice,ally,9.5),true),(2,(Bob,,),false)";
-    const dst = try ason.decode([]User, input, alloc);
+    const dst = try asun.decode([]User, input, alloc);
     defer freeSlice(User, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expectEqual(@as(i64, 1), dst[0].id);
@@ -786,7 +786,7 @@ test "matrix: nested optional untyped" {
     const User = struct { id: i64, profile: Profile };
     const input =
         "[{id,profile@{name,nick,score},active}]:(1,(Alice,ally,9.5),true),(2,(Bob,,),false)";
-    const dst = try ason.decode([]User, input, alloc);
+    const dst = try asun.decode([]User, input, alloc);
     defer freeSlice(User, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
     try testing.expect(dst[0].profile.nick != null);
@@ -807,7 +807,7 @@ test "format: bad - single struct schema decoded as slice" {
     const alloc = testing.allocator;
     const Row = struct { id: i64, name: []const u8 };
     const bad = "{id,name}:\n  (1,Alice),\n  (2,Bob),\n  (3,Carol)";
-    if (ason.decode([]Row, bad, alloc)) |rows| {
+    if (asun.decode([]Row, bad, alloc)) |rows| {
         defer freeSlice(Row, rows, alloc);
         return error.ShouldHaveRejectedBadFormat;
     } else |_| {} // expected error
@@ -818,7 +818,7 @@ test "format: bad - single struct schema with trailing tuples" {
     const alloc = testing.allocator;
     const Row = struct { id: i64, name: []const u8 };
     const bad = "{id,name}:\n  (1,Alice),\n  (2,Bob),\n  (3,Carol)";
-    if (ason.decode(Row, bad, alloc)) |r| {
+    if (asun.decode(Row, bad, alloc)) |r| {
         if (r.name.len > 0) alloc.free(r.name);
         return error.ShouldHaveRejectedTrailingTuples;
     } else |_| {} // expected error
@@ -829,7 +829,7 @@ test "format: bad - two tuples without vec wrapper" {
     const alloc = testing.allocator;
     const Row = struct { id: i64, name: []const u8 };
     const bad = "{id,name}:(10,Dave),(11,Eve)";
-    if (ason.decode(Row, bad, alloc)) |r| {
+    if (asun.decode(Row, bad, alloc)) |r| {
         if (r.name.len > 0) alloc.free(r.name);
         return error.ShouldHaveRejectedExtraTuple;
     } else |_| {} // expected error
@@ -840,7 +840,7 @@ test "format: good - array schema with multiple tuples" {
     const alloc = testing.allocator;
     const Row = struct { id: i64, name: []const u8 };
     const good = "[{id,name}]:\n  (1,Alice),\n  (2,Bob),\n  (3,Carol)";
-    const rows = try ason.decode([]Row, good, alloc);
+    const rows = try asun.decode([]Row, good, alloc);
     defer freeSlice(Row, rows, alloc);
     try testing.expectEqual(@as(usize, 3), rows.len);
     try testing.expectEqual(@as(i64, 1), rows[0].id);
@@ -854,7 +854,7 @@ test "format: good - single struct schema with one tuple" {
     const alloc = testing.allocator;
     const Row = struct { id: i64, name: []const u8 };
     const good = "{id,name}:(1,Alice)";
-    const r = try ason.decode(Row, good, alloc);
+    const r = try asun.decode(Row, good, alloc);
     defer if (r.name.len > 0) alloc.free(r.name);
     try testing.expectEqual(@as(i64, 1), r.id);
     try testing.expectEqualStrings("Alice", r.name);
@@ -865,7 +865,7 @@ test "format: good - array schema with single tuple" {
     const alloc = testing.allocator;
     const Row = struct { id: i64, name: []const u8 };
     const good = "[{id,name}]:(1,Alice)";
-    const rows = try ason.decode([]Row, good, alloc);
+    const rows = try asun.decode([]Row, good, alloc);
     defer freeSlice(Row, rows, alloc);
     try testing.expectEqual(@as(usize, 1), rows.len);
     try testing.expectEqual(@as(i64, 1), rows[0].id);

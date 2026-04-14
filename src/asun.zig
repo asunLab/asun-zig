@@ -1,4 +1,4 @@
-//! ASON (Array-Schema Object Notation) — Zig implementation
+//! ASUN (Array-Schema Unified Notation) — Zig implementation
 //!
 //! High-performance, zero-copy serialization/deserialization with SIMD acceleration.
 //!
@@ -27,7 +27,7 @@ const mem = std.mem;
 const math = std.math;
 const Allocator = mem.Allocator;
 
-pub const AsonError = error{
+pub const AsunError = error{
     Eof,
     InvalidFormat,
     InvalidNumber,
@@ -93,7 +93,7 @@ const Writer = struct {
 
 const LANES = 16;
 
-/// SIMD-accelerated: check if bytes contain any ASON special char
+/// SIMD-accelerated: check if bytes contain any ASUN special char
 /// Special chars: control (<= 0x1f), comma, parens, brackets, quote, backslash
 pub inline fn simdHasSpecialChars(bytes: []const u8) bool {
     var i: usize = 0;
@@ -332,21 +332,21 @@ pub fn encodeTyped(comptime T: type, value: T, allocator: Allocator) ![]const u8
     return w.toOwnedSlice();
 }
 
-/// Encode to pretty-formatted ASON with smart indentation.
+/// Encode to pretty-formatted ASUN with smart indentation.
 pub fn encodePretty(comptime T: type, value: T, allocator: Allocator) ![]const u8 {
     const compact = try encode(T, value, allocator);
     defer allocator.free(compact);
     return prettyFormat(compact, allocator);
 }
 
-/// Encode to pretty-formatted ASON with type annotations.
+/// Encode to pretty-formatted ASUN with type annotations.
 pub fn encodePrettyTyped(comptime T: type, value: T, allocator: Allocator) ![]const u8 {
     const compact = try encodeTyped(T, value, allocator);
     defer allocator.free(compact);
     return prettyFormat(compact, allocator);
 }
 
-/// Reformat compact ASON with smart indentation (max 100 chars inline).
+/// Reformat compact ASUN with smart indentation (max 100 chars inline).
 pub fn prettyFormat(src: []const u8, allocator: Allocator) ![]const u8 {
     const n = src.len;
     if (n == 0) {
@@ -364,13 +364,19 @@ pub fn prettyFormat(src: []const u8, allocator: Allocator) ![]const u8 {
     var bi: usize = 0;
     while (bi < n) : (bi += 1) {
         if (in_quote) {
-            if (src[bi] == '\\' and bi + 1 < n) { bi += 1; continue; }
+            if (src[bi] == '\\' and bi + 1 < n) {
+                bi += 1;
+                continue;
+            }
             if (src[bi] == '"') in_quote = false;
             continue;
         }
         switch (src[bi]) {
             '"' => in_quote = true,
-            '{', '(', '[' => { stack_buf[sp] = bi; sp += 1; },
+            '{', '(', '[' => {
+                stack_buf[sp] = bi;
+                sp += 1;
+            },
             '}', ')', ']' => {
                 if (sp > 0) {
                     sp -= 1;
@@ -585,9 +591,18 @@ const PrettyState = struct {
                 continue;
             }
             switch (ch) {
-                '"' => { inq = true; try self.out.append(ch); },
-                '{', '(', '[' => { d += 1; try self.out.append(ch); },
-                '}', ')', ']' => { d -= 1; try self.out.append(ch); },
+                '"' => {
+                    inq = true;
+                    try self.out.append(ch);
+                },
+                '{', '(', '[' => {
+                    d += 1;
+                    try self.out.append(ch);
+                },
+                '}', ')', ']' => {
+                    d -= 1;
+                    try self.out.append(ch);
+                },
                 ',' => {
                     try self.out.append(',');
                     if (d == 1) try self.out.append(' ');
@@ -859,9 +874,18 @@ fn writeU64(w: *Writer, v: u64) !void {
 
 fn writeF64(w: *Writer, v: f64) !void {
     // NaN / Inf
-    if (v != v) { try w.appendSlice("NaN"); return; }
-    if (v == std.math.inf(f64)) { try w.appendSlice("Inf"); return; }
-    if (v == -std.math.inf(f64)) { try w.appendSlice("-Inf"); return; }
+    if (v != v) {
+        try w.appendSlice("NaN");
+        return;
+    }
+    if (v == std.math.inf(f64)) {
+        try w.appendSlice("Inf");
+        return;
+    }
+    if (v == -std.math.inf(f64)) {
+        try w.appendSlice("-Inf");
+        return;
+    }
     // Fast path: integer-valued float
     if (v == @trunc(v) and @abs(v) < 1e15) {
         if (v < 0) {
@@ -943,7 +967,7 @@ fn assertNoLegacyMap(comptime T: type) void {
         .optional => |opt| assertNoLegacyMap(opt.child),
         .@"struct" => |s| {
             if (comptime isLegacyMapType(T)) {
-                @compileError("ASON-Zig no longer supports map types; model keyed collections as []Entry structs.");
+                @compileError("ASUN-Zig no longer supports map types; model keyed collections as []Entry structs.");
             }
             inline for (s.fields) |field| {
                 assertNoLegacyMap(field.type);
@@ -1475,7 +1499,7 @@ const Parser = struct {
         return entries;
     }
 
-    /// Skip any single ASON value (string, number, bool, tuple, array, etc.)
+    /// Skip any single ASUN value (string, number, bool, tuple, array, etc.)
     fn skipValue(self: *Parser) !void {
         self.skipWhitespaceAndComments();
         if (self.pos >= self.input.len) return error.Eof;
@@ -1826,33 +1850,33 @@ const Parser = struct {
     // Schema-aware parsing methods
     // ========================================================================
 
-fn initStructSafe(comptime T: type, alloc: Allocator) T {
-    var result: T = undefined;
-    const info = @typeInfo(T).@"struct";
-    inline for (info.fields) |f| {
-        if (f.default_value_ptr) |ptr| {
-            const default_ptr: *const f.type = @ptrCast(@alignCast(ptr));
-            @field(result, f.name) = default_ptr.*;
-        } else if (comptime @typeInfo(f.type) == .@"struct") {
-            @field(result, f.name) = initStructSafe(f.type, alloc);
-        } else if (comptime @typeInfo(f.type) == .optional) {
-            @field(result, f.name) = null;
-        } else if (comptime @typeInfo(f.type) == .bool) {
-            @field(result, f.name) = false;
-        } else if (comptime @typeInfo(f.type) == .int) {
-            @field(result, f.name) = 0;
-        } else if (comptime @typeInfo(f.type) == .float) {
-            @field(result, f.name) = 0;
-        } else if (comptime f.type == []const u8 or f.type == []u8) {
-            @field(result, f.name) = "";
-        } else if (comptime @typeInfo(f.type) == .pointer and @typeInfo(f.type).pointer.size == .slice) {
-            @field(result, f.name) = &[_]@typeInfo(f.type).pointer.child{};
-        } else {
-            @field(result, f.name) = undefined;
+    fn initStructSafe(comptime T: type, alloc: Allocator) T {
+        var result: T = undefined;
+        const info = @typeInfo(T).@"struct";
+        inline for (info.fields) |f| {
+            if (f.default_value_ptr) |ptr| {
+                const default_ptr: *const f.type = @ptrCast(@alignCast(ptr));
+                @field(result, f.name) = default_ptr.*;
+            } else if (comptime @typeInfo(f.type) == .@"struct") {
+                @field(result, f.name) = initStructSafe(f.type, alloc);
+            } else if (comptime @typeInfo(f.type) == .optional) {
+                @field(result, f.name) = null;
+            } else if (comptime @typeInfo(f.type) == .bool) {
+                @field(result, f.name) = false;
+            } else if (comptime @typeInfo(f.type) == .int) {
+                @field(result, f.name) = 0;
+            } else if (comptime @typeInfo(f.type) == .float) {
+                @field(result, f.name) = 0;
+            } else if (comptime f.type == []const u8 or f.type == []u8) {
+                @field(result, f.name) = "";
+            } else if (comptime @typeInfo(f.type) == .pointer and @typeInfo(f.type).pointer.size == .slice) {
+                @field(result, f.name) = &[_]@typeInfo(f.type).pointer.child{};
+            } else {
+                @field(result, f.name) = undefined;
+            }
         }
+        return result;
     }
-    return result;
-}
 
     fn parseSchemaIntoFields(self: *Parser, buf: *[MAX_SCHEMA]SchemaField) anyerror!usize {
         if (self.pos >= self.input.len or self.input[self.pos] != '{') return error.ExpectedOpenBrace;
@@ -2747,7 +2771,7 @@ const JsonParser = struct {
         inline for (s.fields) |f| {
             if (@typeInfo(f.type) == .optional) @field(result, f.name) = null;
         }
-        
+
         self.skipWs();
         if (self.pos < self.input.len and self.input[self.pos] == '}') {
             self.pos += 1;
