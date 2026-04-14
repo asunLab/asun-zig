@@ -1,5 +1,5 @@
 const std = @import("std");
-const ason = @import("ason");
+const asun = @import("asun");
 
 const Allocator = std.mem.Allocator;
 const Timer = std.time.Timer;
@@ -100,7 +100,7 @@ fn makeDirectory(alloc: Allocator) !Directory {
 }
 
 fn freeDirectory(dir: Directory, alloc: Allocator) void {
-    ason.freeDecoded(Directory, dir, alloc);
+    asun.freeDecoded(Directory, dir, alloc);
 }
 
 fn benchEncodeFlat(alloc: Allocator) !void {
@@ -125,21 +125,21 @@ fn benchEncodeFlat(alloc: Allocator) !void {
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const s = try ason.encode(User, user, alloc);
+        const s = try asun.encode(User, user, alloc);
         alloc.free(s);
     }
-    benchResult("BenchmarkEncodeFlat/ASON", timer.read(), iters);
+    benchResult("BenchmarkEncodeFlat/ASUN", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const s = try ason.encodeTyped(User, user, alloc);
+        const s = try asun.encodeTyped(User, user, alloc);
         alloc.free(s);
     }
-    benchResult("BenchmarkEncodeFlat/ASONTyped", timer.read(), iters);
+    benchResult("BenchmarkEncodeFlat/ASUNTyped", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const b = try ason.encodeBinary(User, user, alloc);
+        const b = try asun.encodeBinary(User, user, alloc);
         alloc.free(b);
     }
     benchResult("BenchmarkEncodeFlat/BIN", timer.read(), iters);
@@ -150,11 +150,11 @@ fn benchDecodeFlat(alloc: Allocator) !void {
     defer freeUsers(users, alloc);
     const json = try stdJsonEncode(users, alloc);
     defer alloc.free(json);
-    const ason_text = try ason.encode([]const User, users, alloc);
-    defer alloc.free(ason_text);
-    const ason_typed = try ason.encodeTyped([]const User, users, alloc);
-    defer alloc.free(ason_typed);
-    const bin = try ason.encodeBinary([]const User, users, alloc);
+    const asun_text = try asun.encode([]const User, users, alloc);
+    defer alloc.free(asun_text);
+    const asun_typed = try asun.encodeTyped([]const User, users, alloc);
+    defer alloc.free(asun_typed);
+    const bin = try asun.encodeBinary([]const User, users, alloc);
     defer alloc.free(bin);
 
     const iters: usize = 1_000;
@@ -168,22 +168,22 @@ fn benchDecodeFlat(alloc: Allocator) !void {
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        var decoded = try ason.decodeZerocopy([]User, ason_text, alloc);
+        var decoded = try asun.decodeZerocopy([]User, asun_text, alloc);
         decoded.deinit();
     }
-    benchResult("BenchmarkDecodeFlatVec1000/ASONZeroCopy", timer.read(), iters);
+    benchResult("BenchmarkDecodeFlatVec1000/ASUNZeroCopy", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        var decoded = try ason.decodeZerocopy([]User, ason_typed, alloc);
+        var decoded = try asun.decodeZerocopy([]User, asun_typed, alloc);
         decoded.deinit();
     }
-    benchResult("BenchmarkDecodeFlatVec1000/ASONTypedZeroCopy", timer.read(), iters);
+    benchResult("BenchmarkDecodeFlatVec1000/ASUNTypedZeroCopy", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const decoded = try ason.decodeBinary([]User, bin, alloc);
-        ason.freeBinaryDecoded([]User, decoded, alloc);
+        const decoded = try asun.decodeBinary([]User, bin, alloc);
+        asun.freeBinaryDecoded([]User, decoded, alloc);
     }
     benchResult("BenchmarkDecodeFlatVec1000/BIN", timer.read(), iters);
 }
@@ -192,54 +192,54 @@ fn benchEntryListBinary(alloc: Allocator) !void {
     const directory = try makeDirectory(alloc);
     defer freeDirectory(directory, alloc);
 
-    const ason_text = try ason.encode(Directory, directory, alloc);
-    defer alloc.free(ason_text);
-    const ason_typed = try ason.encodeTyped(Directory, directory, alloc);
-    defer alloc.free(ason_typed);
-    const bin = try ason.encodeBinary(Directory, directory, alloc);
+    const asun_text = try asun.encode(Directory, directory, alloc);
+    defer alloc.free(asun_text);
+    const asun_typed = try asun.encodeTyped(Directory, directory, alloc);
+    defer alloc.free(asun_typed);
+    const bin = try asun.encodeBinary(Directory, directory, alloc);
     defer alloc.free(bin);
 
     const iters: usize = 20_000;
 
     var timer = try Timer.start();
     for (0..iters) |_| {
-        const s = try ason.encode(Directory, directory, alloc);
+        const s = try asun.encode(Directory, directory, alloc);
         alloc.free(s);
     }
-    benchResult("BenchmarkEncodeEntryList/ASON", timer.read(), iters);
+    benchResult("BenchmarkEncodeEntryList/ASUN", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const s = try ason.encodeTyped(Directory, directory, alloc);
+        const s = try asun.encodeTyped(Directory, directory, alloc);
         alloc.free(s);
     }
-    benchResult("BenchmarkEncodeEntryList/ASONTyped", timer.read(), iters);
+    benchResult("BenchmarkEncodeEntryList/ASUNTyped", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const b = try ason.encodeBinary(Directory, directory, alloc);
+        const b = try asun.encodeBinary(Directory, directory, alloc);
         alloc.free(b);
     }
     benchResult("BenchmarkEncodeEntryList/BIN", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        var decoded = try ason.decodeZerocopy(Directory, ason_text, alloc);
+        var decoded = try asun.decodeZerocopy(Directory, asun_text, alloc);
         decoded.deinit();
     }
-    benchResult("BenchmarkDecodeEntryList/ASONZeroCopy", timer.read(), iters);
+    benchResult("BenchmarkDecodeEntryList/ASUNZeroCopy", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        var decoded = try ason.decodeZerocopy(Directory, ason_typed, alloc);
+        var decoded = try asun.decodeZerocopy(Directory, asun_typed, alloc);
         decoded.deinit();
     }
-    benchResult("BenchmarkDecodeEntryList/ASONTypedZeroCopy", timer.read(), iters);
+    benchResult("BenchmarkDecodeEntryList/ASUNTypedZeroCopy", timer.read(), iters);
 
     timer = try Timer.start();
     for (0..iters) |_| {
-        const decoded = try ason.decodeBinary(Directory, bin, alloc);
-        ason.freeBinaryDecoded(Directory, decoded, alloc);
+        const decoded = try asun.decodeBinary(Directory, bin, alloc);
+        asun.freeBinaryDecoded(Directory, decoded, alloc);
     }
     benchResult("BenchmarkDecodeEntryList/BIN", timer.read(), iters);
 }

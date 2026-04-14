@@ -1,5 +1,5 @@
 const std = @import("std");
-const ason = @import("ason");
+const asun = @import("asun");
 const print = std.debug.print;
 
 const Detail = struct {
@@ -38,12 +38,12 @@ pub fn main() !void {
     };
 
     // Encode
-    const ason_str = try ason.encode([]const User, &users, gpa);
-    defer gpa.free(ason_str);
-    print("Encoded ASON:\n{s}\n", .{ason_str});
+    const asun_str = try asun.encode([]const User, &users, gpa);
+    defer gpa.free(asun_str);
+    print("Encoded ASUN:\n{s}\n", .{asun_str});
 
     // Decode into Human
-    const decoded = try ason.decode([]Human, ason_str, gpa);
+    const decoded = try asun.decode([]Human, asun_str, gpa);
     defer {
         for (decoded) |h| {
             for (h.details) |p| gpa.free(p.Name);

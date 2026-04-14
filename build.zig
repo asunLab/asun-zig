@@ -5,8 +5,8 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     // Library module
-    const ason_mod = b.addModule("ason", .{
-        .root_source_file = b.path("src/ason.zig"),
+    const asun_mod = b.addModule("asun", .{
+        .root_source_file = b.path("src/asun.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -21,7 +21,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        mod.addImport("ason", ason_mod);
+        mod.addImport("asun", asun_mod);
 
         const exe = b.addExecutable(.{
             .name = example_names[idx],
@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
 
     // Tests
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("src/ason.zig"),
+        .root_source_file = b.path("src/asun.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -54,7 +54,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    cross_mod.addImport("ason", ason_mod);
+    cross_mod.addImport("asun", asun_mod);
     const cross_tests = b.addTest(.{
         .root_module = cross_mod,
     });

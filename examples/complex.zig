@@ -1,5 +1,5 @@
 const std = @import("std");
-const ason = @import("ason");
+const asun = @import("asun");
 const print = std.debug.print;
 
 // ============================================================================
@@ -227,7 +227,7 @@ pub fn main() !void {
     defer arena.deinit();
     const alloc = arena.allocator();
 
-    print("=== ASON Complex Examples (Zig) ===\n\n", .{});
+    print("=== ASUN Complex Examples (Zig) ===\n\n", .{});
 
     // -----------------------------------------------------------------------
     // 1. Nested struct
@@ -235,7 +235,7 @@ pub fn main() !void {
     print("1. Nested struct:\n", .{});
     {
         const input = "{id,name,dept@{title},skills,active}:(1,Alice,(Manager),[rust],true)";
-        const emp = try ason.decode(Employee, input, alloc);
+        const emp = try asun.decode(Employee, input, alloc);
         print("   id={d} name={s} dept={s} active={}\n\n", .{ emp.id, emp.name, emp.dept.title, emp.active });
     }
 
@@ -257,14 +257,14 @@ pub fn main() !void {
         };
 
         const directory = Directory{ .groups = &groups };
-        const typed = try ason.encodeTyped(Directory, directory, alloc);
+        const typed = try asun.encodeTyped(Directory, directory, alloc);
         print("   typed: {s}\n", .{typed});
-        const from_text = try ason.decode(Directory, typed, alloc);
-        defer ason.freeDecoded(Directory, from_text, alloc);
-        const bin = try ason.encodeBinary(Directory, directory, alloc);
+        const from_text = try asun.decode(Directory, typed, alloc);
+        defer asun.freeDecoded(Directory, from_text, alloc);
+        const bin = try asun.encodeBinary(Directory, directory, alloc);
         defer alloc.free(bin);
-        const from_bin = try ason.decodeBinary(Directory, bin, alloc);
-        defer ason.freeBinaryDecoded(Directory, from_bin, alloc);
+        const from_bin = try asun.decodeBinary(Directory, bin, alloc);
+        defer asun.freeBinaryDecoded(Directory, from_bin, alloc);
         print("   teamA size={d} first={s} teamB age={d}\n\n", .{
             from_text.groups[0].value.len,
             from_text.groups[0].value[0].name,
@@ -283,7 +283,7 @@ pub fn main() !void {
             \\  (2, Bob, (Engineer), [Python], false),
             \\  (3, "Carol Smith", (Director), [Leadership, Strategy], true)
         ;
-        const employees = try ason.decode([]Employee, input, alloc);
+        const employees = try asun.decode([]Employee, input, alloc);
         for (employees) |e| {
             print("   id={d} name={s} dept={s}\n", .{ e.id, e.name, e.dept.title });
         }
@@ -298,9 +298,9 @@ pub fn main() !void {
             .name = "Alice",
             .addr = Address{ .city = "NYC", .zip = 10001 },
         };
-        const s = try ason.encode(Nested, nested, alloc);
+        const s = try asun.encode(Nested, nested, alloc);
         print("   serialized:   {s}\n", .{s});
-        const deserialized = try ason.decode(Nested, s, alloc);
+        const deserialized = try asun.decode(Nested, s, alloc);
         assert_eq(Nested, nested, deserialized);
         print("   \xe2\x9c\x93 roundtrip OK\n", .{});
     }
@@ -311,9 +311,9 @@ pub fn main() !void {
     print("\n4. Escaped strings:\n", .{});
     {
         const note = Note{ .text = "say \"hi\", then (wave)\tnewline\nend" };
-        const s = try ason.encode(Note, note, alloc);
+        const s = try asun.encode(Note, note, alloc);
         print("   serialized:   {s}\n", .{s});
-        const note2 = try ason.decode(Note, s, alloc);
+        const note2 = try asun.decode(Note, s, alloc);
         assert_eq(Note, note, note2);
         print("   \xe2\x9c\x93 escape roundtrip OK\n", .{});
     }
@@ -324,9 +324,9 @@ pub fn main() !void {
     print("\n5. Float fields:\n", .{});
     {
         const m = Measurement{ .id = 2, .value = 95.0, .label = "score" };
-        const s = try ason.encode(Measurement, m, alloc);
+        const s = try asun.encode(Measurement, m, alloc);
         print("   serialized: {s}\n", .{s});
-        const m2 = try ason.decode(Measurement, s, alloc);
+        const m2 = try asun.decode(Measurement, s, alloc);
         assert_eq(Measurement, m, m2);
         print("   \xe2\x9c\x93 float roundtrip OK\n", .{});
     }
@@ -337,9 +337,9 @@ pub fn main() !void {
     print("\n6. Negative numbers:\n", .{});
     {
         const n = Nums{ .a = -42, .b = -3.15, .c = std.math.minInt(i64) + 1 };
-        const s = try ason.encode(Nums, n, alloc);
+        const s = try asun.encode(Nums, n, alloc);
         print("   serialized:   {s}\n", .{s});
-        const n2 = try ason.decode(Nums, s, alloc);
+        const n2 = try asun.decode(Nums, s, alloc);
         assert_eq(Nums, n, n2);
         print("   \xe2\x9c\x93 negative roundtrip OK\n", .{});
     }
@@ -368,9 +368,9 @@ pub fn main() !void {
         .nested_vec = &[_][]const i64{ &[_]i64{ 1, 2 }, &[_]i64{ 3, 4, 5 } },
     };
     {
-        const s = try ason.encode(AllTypes, all, alloc);
+        const s = try asun.encode(AllTypes, all, alloc);
         print("   serialized ({d} bytes):\n   {s}\n", .{ s.len, s });
-        const all2 = try ason.decode(AllTypes, s, alloc);
+        const all2 = try asun.decode(AllTypes, s, alloc);
         assert_eq(AllTypes, all, all2);
         print("   \xe2\x9c\x93 all-types roundtrip OK\n", .{});
     }
@@ -452,21 +452,21 @@ pub fn main() !void {
         },
     };
     {
-        const s = try ason.encode(Country, country, alloc);
+        const s = try asun.encode(Country, country, alloc);
         print("   serialized ({d} bytes)\n", .{s.len});
         const preview_len = @min(200, s.len);
         print("   first 200 chars: {s}...\n", .{s[0..preview_len]});
-        const country2 = try ason.decode(Country, s, alloc);
+        const country2 = try asun.decode(Country, s, alloc);
         assert_eq(Country, country, country2);
-        print("   \xe2\x9c\x93 5-level ASON-text roundtrip OK\n", .{});
+        print("   \xe2\x9c\x93 5-level ASUN-text roundtrip OK\n", .{});
 
-        const bin = try ason.encodeBinary(Country, country, alloc);
-        const country3 = try ason.decodeBinary(Country, bin, alloc);
+        const bin = try asun.encodeBinary(Country, country, alloc);
+        const country3 = try asun.decodeBinary(Country, bin, alloc);
         assert_eq(Country, country, country3);
-        print("   \xe2\x9c\x93 5-level ASON-bin roundtrip OK\n", .{});
+        print("   \xe2\x9c\x93 5-level ASUN-bin roundtrip OK\n", .{});
 
-        const json = try ason.jsonEncode(Country, country, alloc);
-        print("   ASON text: {d} B | ASON bin: {d} B | JSON: {d} B\n", .{ s.len, bin.len, json.len });
+        const json = try asun.jsonEncode(Country, country, alloc);
+        print("   ASUN text: {d} B | ASUN bin: {d} B | JSON: {d} B\n", .{ s.len, bin.len, json.len });
         print("   BIN vs JSON: {d:.0}% smaller | TEXT vs JSON: {d:.0}% smaller\n", .{
             pct_smaller(bin.len, json.len),
             pct_smaller(s.len, json.len),
@@ -533,19 +533,19 @@ pub fn main() !void {
         }},
     };
     {
-        const s = try ason.encode(Universe, universe, alloc);
+        const s = try asun.encode(Universe, universe, alloc);
         print("   serialized ({d} bytes)\n", .{s.len});
-        const universe2 = try ason.decode(Universe, s, alloc);
+        const universe2 = try asun.decode(Universe, s, alloc);
         assert_eq(Universe, universe, universe2);
-        print("   \xe2\x9c\x93 7-level ASON-text roundtrip OK\n", .{});
+        print("   \xe2\x9c\x93 7-level ASUN-text roundtrip OK\n", .{});
 
-        const bin = try ason.encodeBinary(Universe, universe, alloc);
-        const universe3 = try ason.decodeBinary(Universe, bin, alloc);
+        const bin = try asun.encodeBinary(Universe, universe, alloc);
+        const universe3 = try asun.decodeBinary(Universe, bin, alloc);
         assert_eq(Universe, universe, universe3);
-        print("   \xe2\x9c\x93 7-level ASON-bin roundtrip OK\n", .{});
+        print("   \xe2\x9c\x93 7-level ASUN-bin roundtrip OK\n", .{});
 
-        const json = try ason.jsonEncode(Universe, universe, alloc);
-        print("   ASON text: {d} B | ASON bin: {d} B | JSON: {d} B\n", .{ s.len, bin.len, json.len });
+        const json = try asun.jsonEncode(Universe, universe, alloc);
+        print("   ASUN text: {d} B | ASUN bin: {d} B | JSON: {d} B\n", .{ s.len, bin.len, json.len });
         print("   BIN vs JSON: {d:.0}% smaller | TEXT vs JSON: {d:.0}% smaller\n", .{
             pct_smaller(bin.len, json.len),
             pct_smaller(s.len, json.len),
@@ -571,22 +571,22 @@ pub fn main() !void {
         .features = &[_][]const u8{ "auth", "rate-limit", "websocket" },
     };
     {
-        const s = try ason.encode(ServiceConfig, config, alloc);
+        const s = try asun.encode(ServiceConfig, config, alloc);
         print("   serialized ({d} bytes):\n   {s}\n", .{ s.len, s });
-        const config2 = try ason.decode(ServiceConfig, s, alloc);
+        const config2 = try asun.decode(ServiceConfig, s, alloc);
         assert_eq(ServiceConfig, config, config2);
         print("   \xe2\x9c\x93 config roundtrip OK\n", .{});
 
-        const json = try ason.jsonEncode(ServiceConfig, config, alloc);
-        print("   ASON text: {d} B | JSON: {d} B | TEXT vs JSON: {d:.0}% smaller\n", .{
+        const json = try asun.jsonEncode(ServiceConfig, config, alloc);
+        print("   ASUN text: {d} B | JSON: {d} B | TEXT vs JSON: {d:.0}% smaller\n", .{
             s.len, json.len, pct_smaller(s.len, json.len),
         });
 
-        const bin = try ason.encodeBinary(ServiceConfig, config, alloc);
-        const config3 = try ason.decodeBinary(ServiceConfig, bin, alloc);
+        const bin = try asun.encodeBinary(ServiceConfig, config, alloc);
+        const config3 = try asun.decodeBinary(ServiceConfig, bin, alloc);
         assert_eq(ServiceConfig, config, config3);
-        print("   \xe2\x9c\x93 config ASON-bin roundtrip OK\n", .{});
-        print("   ASON bin: {d} B | BIN vs JSON: {d:.0}% smaller\n", .{
+        print("   \xe2\x9c\x93 config ASUN-bin roundtrip OK\n", .{});
+        print("   ASUN bin: {d} B | BIN vs JSON: {d:.0}% smaller\n", .{
             bin.len, pct_smaller(bin.len, json.len),
         });
     }
@@ -644,39 +644,39 @@ pub fn main() !void {
             };
         }
 
-        var total_ason: usize = 0;
+        var total_asun: usize = 0;
         var total_json: usize = 0;
         var total_bin: usize = 0;
         for (countries) |c| {
-            const s = try ason.encode(Country, c, alloc);
-            const j = try ason.jsonEncode(Country, c, alloc);
-            const b = try ason.encodeBinary(Country, c, alloc);
-            const c2 = try ason.decode(Country, s, alloc);
+            const s = try asun.encode(Country, c, alloc);
+            const j = try asun.jsonEncode(Country, c, alloc);
+            const b = try asun.encodeBinary(Country, c, alloc);
+            const c2 = try asun.decode(Country, s, alloc);
             assert_eq(Country, c, c2);
-            const c3 = try ason.decodeBinary(Country, b, alloc);
+            const c3 = try asun.decodeBinary(Country, b, alloc);
             assert_eq(Country, c, c3);
-            total_ason += s.len;
+            total_asun += s.len;
             total_json += j.len;
             total_bin += b.len;
         }
         print("   100 countries with 5-level nesting:\n", .{});
-        print("   Total ASON text: {d} bytes ({d:.1} KB)\n", .{ total_ason, @as(f64, @floatFromInt(total_ason)) / 1024.0 });
-        print("   Total ASON bin:  {d} bytes ({d:.1} KB)\n", .{ total_bin, @as(f64, @floatFromInt(total_bin)) / 1024.0 });
+        print("   Total ASUN text: {d} bytes ({d:.1} KB)\n", .{ total_asun, @as(f64, @floatFromInt(total_asun)) / 1024.0 });
+        print("   Total ASUN bin:  {d} bytes ({d:.1} KB)\n", .{ total_bin, @as(f64, @floatFromInt(total_bin)) / 1024.0 });
         print("   Total JSON:      {d} bytes ({d:.1} KB)\n", .{ total_json, @as(f64, @floatFromInt(total_json)) / 1024.0 });
         print("   TEXT vs JSON: {d:.0}% smaller | BIN vs JSON: {d:.0}% smaller\n", .{
-            pct_smaller(total_ason, total_json),
+            pct_smaller(total_asun, total_json),
             pct_smaller(total_bin, total_json),
         });
         print("   \xe2\x9c\x93 all 100 countries roundtrip OK (text + bin)\n", .{});
     }
 
     // -----------------------------------------------------------------------
-    // 12. Deserialize from ASON with deeply nested schema type hints
+    // 12. Deserialize from ASUN with deeply nested schema type hints
     // -----------------------------------------------------------------------
     print("\n12. Deserialize with nested schema type hints:\n", .{});
     {
         const input = "{name,code,population,gdp_trillion,regions@[{name,cities@[{name,population,area_km2,districts@[{name,population,streets@[{name,length_km,buildings@[{name,floors,residential,height_m}]}]}]}]}]}:(TestLand,TL,1000000,0.5,[(TestRegion,[(TestCity,500000,100.0,[(Central,250000,[(Main St,2.5,[(HQ,10,false,45.0)])])])])])";
-        const c = try ason.decode(Country, input, alloc);
+        const c = try asun.decode(Country, input, alloc);
         if (!std.mem.eql(u8, c.name, "TestLand")) @panic("name mismatch");
         if (!std.mem.eql(u8, c.regions[0].cities[0].districts[0].streets[0].buildings[0].name, "HQ")) @panic("deep name mismatch");
         print("   \xe2\x9c\x93 deep schema type-hint parse OK\n", .{});
@@ -698,27 +698,27 @@ pub fn main() !void {
             .skills = &[_][]const u8{ "Rust", "Go" },
             .active = true,
         };
-        const user_typed = try ason.encodeTyped(Employee, emp, alloc);
+        const user_typed = try asun.encodeTyped(Employee, emp, alloc);
         print("   nested struct: {s}\n", .{user_typed});
-        const emp_back = try ason.decode(Employee, user_typed, alloc);
+        const emp_back = try asun.decode(Employee, user_typed, alloc);
         if (!std.mem.eql(u8, emp_back.name, "Alice")) @panic("name mismatch");
         print("   \xe2\x9c\x93 typed nested struct roundtrip OK\n", .{});
 
-        const all_typed = try ason.encodeTyped(AllTypes, all, alloc);
+        const all_typed = try asun.encodeTyped(AllTypes, all, alloc);
         const all_preview = @min(80, all_typed.len);
         print("   all-types ({d} bytes): {s}...\n", .{ all_typed.len, all_typed[0..all_preview] });
-        const all_back = try ason.decode(AllTypes, all_typed, alloc);
+        const all_back = try asun.decode(AllTypes, all_typed, alloc);
         assert_eq(AllTypes, all, all_back);
         print("   \xe2\x9c\x93 typed all-types roundtrip OK\n", .{});
 
-        const config_typed = try ason.encodeTyped(ServiceConfig, config, alloc);
+        const config_typed = try asun.encodeTyped(ServiceConfig, config, alloc);
         const cfg_preview = @min(100, config_typed.len);
         print("   config ({d} bytes): {s}...\n", .{ config_typed.len, config_typed[0..cfg_preview] });
-        const config_back = try ason.decode(ServiceConfig, config_typed, alloc);
+        const config_back = try asun.decode(ServiceConfig, config_typed, alloc);
         assert_eq(ServiceConfig, config, config_back);
         print("   \xe2\x9c\x93 typed config roundtrip OK\n", .{});
 
-        const untyped = try ason.encode(ServiceConfig, config, alloc);
+        const untyped = try asun.encode(ServiceConfig, config, alloc);
         print("   untyped: {d} bytes | typed: {d} bytes | overhead: {d} bytes\n", .{
             untyped.len, config_typed.len, config_typed.len - untyped.len,
         });
@@ -731,30 +731,30 @@ pub fn main() !void {
     {
         // Empty vec
         const wv = WithVec{ .items = &[_]i64{} };
-        const s1 = try ason.encode(WithVec, wv, alloc);
+        const s1 = try asun.encode(WithVec, wv, alloc);
         print("   empty vec: {s}\n", .{s1});
-        const wv2 = try ason.decode(WithVec, s1, alloc);
+        const wv2 = try asun.decode(WithVec, s1, alloc);
         assert_eq(WithVec, wv, wv2);
 
         // String with all special chars
         const sp = Special{ .val = "tabs\there, newlines\nhere, quotes\"and\\backslash" };
-        const s2 = try ason.encode(Special, sp, alloc);
+        const s2 = try asun.encode(Special, sp, alloc);
         print("   special chars: {s}\n", .{s2});
-        const sp2 = try ason.decode(Special, s2, alloc);
+        const sp2 = try asun.decode(Special, s2, alloc);
         assert_eq(Special, sp, sp2);
 
         // Boolean-like string
         const sp3 = Special{ .val = "true" };
-        const s3 = try ason.encode(Special, sp3, alloc);
+        const s3 = try asun.encode(Special, sp3, alloc);
         print("   bool-like string: {s}\n", .{s3});
-        const sp4 = try ason.decode(Special, s3, alloc);
+        const sp4 = try asun.decode(Special, s3, alloc);
         assert_eq(Special, sp3, sp4);
 
         // Number-like string
         const sp5 = Special{ .val = "12345" };
-        const s4 = try ason.encode(Special, sp5, alloc);
+        const s4 = try asun.encode(Special, sp5, alloc);
         print("   number-like string: {s}\n", .{s4});
-        const sp6 = try ason.decode(Special, s4, alloc);
+        const sp6 = try asun.decode(Special, s4, alloc);
         assert_eq(Special, sp5, sp6);
 
         print("   \xe2\x9c\x93 all edge cases OK\n", .{});
@@ -771,20 +771,20 @@ pub fn main() !void {
                 &[_][]const i64{ &[_]i64{ 5, 6, 7 }, &[_]i64{8} },
             },
         };
-        const s = try ason.encode(Matrix3D, m3, alloc);
+        const s = try asun.encode(Matrix3D, m3, alloc);
         print("   {s}\n", .{s});
-        const m3b = try ason.decode(Matrix3D, s, alloc);
+        const m3b = try asun.decode(Matrix3D, s, alloc);
         assert_eq(Matrix3D, m3, m3b);
         print("   \xe2\x9c\x93 triple-nested array roundtrip OK\n", .{});
     }
 
     // -----------------------------------------------------------------------
-    // 16. Comments in ASON
+    // 16. Comments in ASUN
     // -----------------------------------------------------------------------
     print("\n16. Comments:\n", .{});
     {
         const input = "{id,name,dept@{title},skills,active}:/* inline */ (1,Alice,(HR),[rust],true)";
-        const emp = try ason.decode(Employee, input, alloc);
+        const emp = try asun.decode(Employee, input, alloc);
         print("   with inline comment: id={d} name={s} dept={s}\n", .{ emp.id, emp.name, emp.dept.title });
         print("   \xe2\x9c\x93 comment parsing OK\n", .{});
     }

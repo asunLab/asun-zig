@@ -1,5 +1,5 @@
 const std = @import("std");
-const ason = @import("ason");
+const asun = @import("asun");
 const print = std.debug.print;
 const Timer = std.time.Timer;
 const Allocator = std.mem.Allocator;
@@ -241,45 +241,45 @@ fn benchFlat(alloc: Allocator, count: usize, iterations: u32) !void {
     var json_str: []const u8 = "";
     var timer = try Timer.start();
     for (0..iterations) |_| {
-        json_str = try ason.jsonEncode([]const User, users, alloc);
+        json_str = try asun.jsonEncode([]const User, users, alloc);
     }
     const json_ser_ms = elapsedMs(&timer);
 
-    // ASON serialize
-    var ason_str: []const u8 = "";
+    // ASUN serialize
+    var asun_str: []const u8 = "";
     timer = try Timer.start();
     for (0..iterations) |_| {
-        ason_str = try ason.encode([]const User, users, alloc);
+        asun_str = try asun.encode([]const User, users, alloc);
     }
-    const ason_ser_ms = elapsedMs(&timer);
+    const asun_ser_ms = elapsedMs(&timer);
 
     // BIN serialize
     var bin_buf: []u8 = "";
     timer = try Timer.start();
     for (0..iterations) |_| {
-        bin_buf = try ason.encodeBinary([]const User, users, alloc);
+        bin_buf = try asun.encodeBinary([]const User, users, alloc);
     }
     const bin_ser_ms = elapsedMs(&timer);
 
     // JSON deserialize
     timer = try Timer.start();
     for (0..iterations) |_| {
-        _ = try ason.jsonDecode([]User, json_str, alloc);
+        _ = try asun.jsonDecode([]User, json_str, alloc);
     }
     const json_de_ms = elapsedMs(&timer);
 
-    // ASON deserialize
+    // ASUN deserialize
     timer = try Timer.start();
     for (0..iterations) |_| {
-        var d = try ason.decodeZerocopy([]User, ason_str, alloc);
+        var d = try asun.decodeZerocopy([]User, asun_str, alloc);
         d.deinit();
     }
-    const ason_de_ms = elapsedMs(&timer);
+    const asun_de_ms = elapsedMs(&timer);
 
     // BIN deserialize
     timer = try Timer.start();
     for (0..iterations) |_| {
-        _ = try ason.decodeBinary([]User, bin_buf, alloc);
+        _ = try asun.decodeBinary([]User, bin_buf, alloc);
     }
     const bin_de_ms = elapsedMs(&timer);
 
@@ -291,22 +291,22 @@ fn benchFlat(alloc: Allocator, count: usize, iterations: u32) !void {
     var pct_buf_b: [16]u8 = undefined;
 
     print("  Flat struct × {d} (8 fields, vec)\n", .{count});
-    print("    Serialize:   JSON {d:.2}ms/{d}B | ASON {d:.2}ms({s})/{d}B({s}) | BIN {d:.2}ms({s})/{d}B({s})\n", .{
+    print("    Serialize:   JSON {d:.2}ms/{d}B | ASUN {d:.2}ms({s})/{d}B({s}) | BIN {d:.2}ms({s})/{d}B({s})\n", .{
         json_ser_ms,
         json_str.len,
-        ason_ser_ms,
-        formatRatio(&ratio_buf_a, json_ser_ms, ason_ser_ms),
-        ason_str.len,
-        formatPercent(&pct_buf_a, ason_str.len, json_str.len),
+        asun_ser_ms,
+        formatRatio(&ratio_buf_a, json_ser_ms, asun_ser_ms),
+        asun_str.len,
+        formatPercent(&pct_buf_a, asun_str.len, json_str.len),
         bin_ser_ms,
         formatRatio(&ratio_buf_b, json_ser_ms, bin_ser_ms),
         bin_buf.len,
         formatPercent(&pct_buf_b, bin_buf.len, json_str.len),
     });
-    print("    Deserialize: JSON {d:.2}ms | ASON {d:.2}ms({s}) | BIN {d:.2}ms({s})\n\n", .{
+    print("    Deserialize: JSON {d:.2}ms | ASUN {d:.2}ms({s}) | BIN {d:.2}ms({s})\n\n", .{
         json_de_ms,
-        ason_de_ms,
-        formatRatio(&ratio_buf_c, json_de_ms, ason_de_ms),
+        asun_de_ms,
+        formatRatio(&ratio_buf_c, json_de_ms, asun_de_ms),
         bin_de_ms,
         formatRatio(&ratio_buf_d, json_de_ms, bin_de_ms),
     });
@@ -325,23 +325,23 @@ fn benchAllTypes(alloc: Allocator, count: usize, iterations: u32) !void {
     for (0..iterations) |_| {
         json_total = 0;
         for (items) |it| {
-            const s = try ason.jsonEncode(AllTypes, it, alloc);
+            const s = try asun.jsonEncode(AllTypes, it, alloc);
             json_total += s.len;
         }
     }
     const json_ser_ms = elapsedMs(&timer);
 
-    // ASON: encode per-item
-    var ason_total: usize = 0;
+    // ASUN: encode per-item
+    var asun_total: usize = 0;
     timer = try Timer.start();
     for (0..iterations) |_| {
-        ason_total = 0;
+        asun_total = 0;
         for (items) |it| {
-            const s = try ason.encode(AllTypes, it, alloc);
-            ason_total += s.len;
+            const s = try asun.encode(AllTypes, it, alloc);
+            asun_total += s.len;
         }
     }
-    const ason_ser_ms = elapsedMs(&timer);
+    const asun_ser_ms = elapsedMs(&timer);
 
     // BIN: encodeBinary per-item
     var bin_total: usize = 0;
@@ -349,7 +349,7 @@ fn benchAllTypes(alloc: Allocator, count: usize, iterations: u32) !void {
     for (0..iterations) |_| {
         bin_total = 0;
         for (items) |it| {
-            const b = try ason.encodeBinary(AllTypes, it, alloc);
+            const b = try asun.encodeBinary(AllTypes, it, alloc);
             bin_total += b.len;
         }
     }
@@ -357,35 +357,35 @@ fn benchAllTypes(alloc: Allocator, count: usize, iterations: u32) !void {
 
     // Deserialize: encode once, then decode
     var json_strs = try alloc.alloc([]const u8, count);
-    var ason_strs = try alloc.alloc([]const u8, count);
+    var asun_strs = try alloc.alloc([]const u8, count);
     var bin_bufs = try alloc.alloc([]u8, count);
     for (items, 0..) |it, idx| {
-        json_strs[idx] = try ason.jsonEncode(AllTypes, it, alloc);
-        ason_strs[idx] = try ason.encode(AllTypes, it, alloc);
-        bin_bufs[idx] = try ason.encodeBinary(AllTypes, it, alloc);
+        json_strs[idx] = try asun.jsonEncode(AllTypes, it, alloc);
+        asun_strs[idx] = try asun.encode(AllTypes, it, alloc);
+        bin_bufs[idx] = try asun.encodeBinary(AllTypes, it, alloc);
     }
 
     timer = try Timer.start();
     for (0..iterations) |_| {
         for (json_strs) |s| {
-            _ = try ason.jsonDecode(AllTypes, s, alloc);
+            _ = try asun.jsonDecode(AllTypes, s, alloc);
         }
     }
     const json_de_ms = elapsedMs(&timer);
 
     timer = try Timer.start();
     for (0..iterations) |_| {
-        for (ason_strs) |s| {
-            var d = try ason.decodeZerocopy(AllTypes, s, alloc);
+        for (asun_strs) |s| {
+            var d = try asun.decodeZerocopy(AllTypes, s, alloc);
             d.deinit();
         }
     }
-    const ason_de_ms = elapsedMs(&timer);
+    const asun_de_ms = elapsedMs(&timer);
 
     timer = try Timer.start();
     for (0..iterations) |_| {
         for (bin_bufs) |b| {
-            _ = try ason.decodeBinary(AllTypes, b, alloc);
+            _ = try asun.decodeBinary(AllTypes, b, alloc);
         }
     }
     const bin_de_ms = elapsedMs(&timer);
@@ -398,22 +398,22 @@ fn benchAllTypes(alloc: Allocator, count: usize, iterations: u32) !void {
     var pct_buf_b: [16]u8 = undefined;
 
     print("  All-types struct × {d} (16 fields, vec)\n", .{count});
-    print("    Serialize:   JSON {d:.2}ms/{d}B | ASON {d:.2}ms({s})/{d}B({s}) | BIN {d:.2}ms({s})/{d}B({s})\n", .{
+    print("    Serialize:   JSON {d:.2}ms/{d}B | ASUN {d:.2}ms({s})/{d}B({s}) | BIN {d:.2}ms({s})/{d}B({s})\n", .{
         json_ser_ms,
         json_total,
-        ason_ser_ms,
-        formatRatio(&ratio_buf_a, json_ser_ms, ason_ser_ms),
-        ason_total,
-        formatPercent(&pct_buf_a, ason_total, json_total),
+        asun_ser_ms,
+        formatRatio(&ratio_buf_a, json_ser_ms, asun_ser_ms),
+        asun_total,
+        formatPercent(&pct_buf_a, asun_total, json_total),
         bin_ser_ms,
         formatRatio(&ratio_buf_b, json_ser_ms, bin_ser_ms),
         bin_total,
         formatPercent(&pct_buf_b, bin_total, json_total),
     });
-    print("    Deserialize: JSON {d:.2}ms | ASON {d:.2}ms({s}) | BIN {d:.2}ms({s})\n\n", .{
+    print("    Deserialize: JSON {d:.2}ms | ASUN {d:.2}ms({s}) | BIN {d:.2}ms({s})\n\n", .{
         json_de_ms,
-        ason_de_ms,
-        formatRatio(&ratio_buf_c, json_de_ms, ason_de_ms),
+        asun_de_ms,
+        formatRatio(&ratio_buf_c, json_de_ms, asun_de_ms),
         bin_de_ms,
         formatRatio(&ratio_buf_d, json_de_ms, bin_de_ms),
     });
@@ -432,60 +432,60 @@ fn benchDeep(alloc: Allocator, count: usize, iterations: u32) !void {
     for (0..iterations) |_| {
         json_total = 0;
         for (companies) |c| {
-            const s = try ason.jsonEncode(Company, c, alloc);
+            const s = try asun.jsonEncode(Company, c, alloc);
             json_total += s.len;
         }
     }
     const json_ser_ms = elapsedMs(&timer);
 
-    // ASON: per-item
-    var ason_total: usize = 0;
+    // ASUN: per-item
+    var asun_total: usize = 0;
     timer = try Timer.start();
     for (0..iterations) |_| {
-        ason_total = 0;
+        asun_total = 0;
         for (companies) |c| {
-            const s = try ason.encode(Company, c, alloc);
-            ason_total += s.len;
+            const s = try asun.encode(Company, c, alloc);
+            asun_total += s.len;
         }
     }
-    const ason_ser_ms = elapsedMs(&timer);
+    const asun_ser_ms = elapsedMs(&timer);
 
     // BIN: vec
     var bin_buf: []u8 = "";
     timer = try Timer.start();
     for (0..iterations) |_| {
-        bin_buf = try ason.encodeBinary([]const Company, companies, alloc);
+        bin_buf = try asun.encodeBinary([]const Company, companies, alloc);
     }
     const bin_ser_ms = elapsedMs(&timer);
 
     // Deserialize
     var json_strs = try alloc.alloc([]const u8, count);
-    var ason_strs = try alloc.alloc([]const u8, count);
+    var asun_strs = try alloc.alloc([]const u8, count);
     for (companies, 0..) |c, idx| {
-        json_strs[idx] = try ason.jsonEncode(Company, c, alloc);
-        ason_strs[idx] = try ason.encode(Company, c, alloc);
+        json_strs[idx] = try asun.jsonEncode(Company, c, alloc);
+        asun_strs[idx] = try asun.encode(Company, c, alloc);
     }
 
     timer = try Timer.start();
     for (0..iterations) |_| {
         for (json_strs) |s| {
-            _ = try ason.jsonDecode(Company, s, alloc);
+            _ = try asun.jsonDecode(Company, s, alloc);
         }
     }
     const json_de_ms = elapsedMs(&timer);
 
     timer = try Timer.start();
     for (0..iterations) |_| {
-        for (ason_strs) |s| {
-            var d = try ason.decodeZerocopy(Company, s, alloc);
+        for (asun_strs) |s| {
+            var d = try asun.decodeZerocopy(Company, s, alloc);
             d.deinit();
         }
     }
-    const ason_de_ms = elapsedMs(&timer);
+    const asun_de_ms = elapsedMs(&timer);
 
     timer = try Timer.start();
     for (0..iterations) |_| {
-        _ = try ason.decodeBinary([]Company, bin_buf, alloc);
+        _ = try asun.decodeBinary([]Company, bin_buf, alloc);
     }
     const bin_de_ms = elapsedMs(&timer);
 
@@ -497,22 +497,22 @@ fn benchDeep(alloc: Allocator, count: usize, iterations: u32) !void {
     var pct_buf_b: [16]u8 = undefined;
 
     print("  5-level deep × {d} (Company hierarchy)\n", .{count});
-    print("    Serialize:   JSON {d:.2}ms/{d}B | ASON {d:.2}ms({s})/{d}B({s}) | BIN {d:.2}ms({s})/{d}B({s})\n", .{
+    print("    Serialize:   JSON {d:.2}ms/{d}B | ASUN {d:.2}ms({s})/{d}B({s}) | BIN {d:.2}ms({s})/{d}B({s})\n", .{
         json_ser_ms,
         json_total,
-        ason_ser_ms,
-        formatRatio(&ratio_buf_a, json_ser_ms, ason_ser_ms),
-        ason_total,
-        formatPercent(&pct_buf_a, ason_total, json_total),
+        asun_ser_ms,
+        formatRatio(&ratio_buf_a, json_ser_ms, asun_ser_ms),
+        asun_total,
+        formatPercent(&pct_buf_a, asun_total, json_total),
         bin_ser_ms,
         formatRatio(&ratio_buf_b, json_ser_ms, bin_ser_ms),
         bin_buf.len,
         formatPercent(&pct_buf_b, bin_buf.len, json_total),
     });
-    print("    Deserialize: JSON {d:.2}ms | ASON {d:.2}ms({s}) | BIN {d:.2}ms({s})\n\n", .{
+    print("    Deserialize: JSON {d:.2}ms | ASUN {d:.2}ms({s}) | BIN {d:.2}ms({s})\n\n", .{
         json_de_ms,
-        ason_de_ms,
-        formatRatio(&ratio_buf_c, json_de_ms, ason_de_ms),
+        asun_de_ms,
+        formatRatio(&ratio_buf_c, json_de_ms, asun_de_ms),
         bin_de_ms,
         formatRatio(&ratio_buf_d, json_de_ms, bin_de_ms),
     });
@@ -534,38 +534,38 @@ fn benchSingleRoundtrip(alloc: Allocator, iterations: u32) !void {
         .city = "NYC",
     };
 
-    // ASON text
+    // ASUN text
     var timer = try Timer.start();
     for (0..iterations) |_| {
-        const s = try ason.encode(User, user, alloc);
-        var d = try ason.decodeZerocopy(User, s, alloc);
+        const s = try asun.encode(User, user, alloc);
+        var d = try asun.decodeZerocopy(User, s, alloc);
         d.deinit();
     }
-    const ason_ms = elapsedMs(&timer);
+    const asun_ms = elapsedMs(&timer);
 
-    // ASON binary
+    // ASUN binary
     timer = try Timer.start();
     for (0..iterations) |_| {
-        const b = try ason.encodeBinary(User, user, alloc);
-        _ = try ason.decodeBinary(User, b, alloc);
+        const b = try asun.encodeBinary(User, user, alloc);
+        _ = try asun.decodeBinary(User, b, alloc);
     }
     const bin_ms = elapsedMs(&timer);
 
     // JSON
     timer = try Timer.start();
     for (0..iterations) |_| {
-        const s = try ason.jsonEncode(User, user, alloc);
-        _ = try ason.jsonDecode(User, s, alloc);
+        const s = try asun.jsonEncode(User, user, alloc);
+        _ = try asun.jsonDecode(User, s, alloc);
     }
     const json_ms = elapsedMs(&timer);
 
-    const ason_ns = ason_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
+    const asun_ns = asun_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
     const bin_ns = bin_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
     const json_ns = json_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
 
     print("  Flat single struct (x {d}):\n", .{iterations});
-    print("    BIN {d:>6.0}ns | ASON {d:>6.0}ns | JSON {d:>6.0}ns\n", .{ bin_ns, ason_ns, json_ns });
-    print("    Speedup vs JSON: BIN {d:.1}x  | ASON {d:.1}x\n", .{ json_ns / bin_ns, json_ns / ason_ns });
+    print("    BIN {d:>6.0}ns | ASUN {d:>6.0}ns | JSON {d:>6.0}ns\n", .{ bin_ns, asun_ns, json_ns });
+    print("    Speedup vs JSON: BIN {d:.1}x  | ASUN {d:.1}x\n", .{ json_ns / bin_ns, json_ns / asun_ns });
 }
 
 fn benchDeepSingleRoundtrip(alloc: Allocator, iterations: u32) !void {
@@ -597,38 +597,38 @@ fn benchDeepSingleRoundtrip(alloc: Allocator, iterations: u32) !void {
         .tags = &[_][]const u8{ "tech", "public" },
     };
 
-    // ASON text
+    // ASUN text
     var timer = try Timer.start();
     for (0..iterations) |_| {
-        const s = try ason.encode(Company, company, alloc);
-        var d = try ason.decodeZerocopy(Company, s, alloc);
+        const s = try asun.encode(Company, company, alloc);
+        var d = try asun.decodeZerocopy(Company, s, alloc);
         d.deinit();
     }
-    const ason_ms = elapsedMs(&timer);
+    const asun_ms = elapsedMs(&timer);
 
     // BIN
     timer = try Timer.start();
     for (0..iterations) |_| {
-        const b = try ason.encodeBinary(Company, company, alloc);
-        _ = try ason.decodeBinary(Company, b, alloc);
+        const b = try asun.encodeBinary(Company, company, alloc);
+        _ = try asun.decodeBinary(Company, b, alloc);
     }
     const bin_ms = elapsedMs(&timer);
 
     // JSON
     timer = try Timer.start();
     for (0..iterations) |_| {
-        const s = try ason.jsonEncode(Company, company, alloc);
-        _ = try ason.jsonDecode(Company, s, alloc);
+        const s = try asun.jsonEncode(Company, company, alloc);
+        _ = try asun.jsonDecode(Company, s, alloc);
     }
     const json_ms = elapsedMs(&timer);
 
-    const ason_ns = ason_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
+    const asun_ns = asun_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
     const bin_ns = bin_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
     const json_ns = json_ms * 1_000_000.0 / @as(f64, @floatFromInt(iterations));
 
     print("  Deep single struct (x {d}):\n", .{iterations});
-    print("    BIN {d:>6.0}ns | ASON {d:>6.0}ns | JSON {d:>6.0}ns\n", .{ bin_ns, ason_ns, json_ns });
-    print("    Speedup vs JSON: BIN {d:.1}x  | ASON {d:.1}x\n", .{ json_ns / bin_ns, json_ns / ason_ns });
+    print("    BIN {d:>6.0}ns | ASUN {d:>6.0}ns | JSON {d:>6.0}ns\n", .{ bin_ns, asun_ns, json_ns });
+    print("    Speedup vs JSON: BIN {d:.1}x  | ASUN {d:.1}x\n", .{ json_ns / bin_ns, json_ns / asun_ns });
 }
 
 // ===========================================================================
@@ -639,55 +639,55 @@ fn benchThroughput(alloc: Allocator) !void {
     const users = try generateUsers(alloc, 1000);
     const iters: u32 = 100;
 
-    const json_1k = try ason.jsonEncode([]const User, users, alloc);
-    const ason_1k = try ason.encode([]const User, users, alloc);
+    const json_1k = try asun.jsonEncode([]const User, users, alloc);
+    const asun_1k = try asun.encode([]const User, users, alloc);
 
     // JSON serialize
     var timer = try Timer.start();
     for (0..iters) |_| {
-        _ = try ason.jsonEncode([]const User, users, alloc);
+        _ = try asun.jsonEncode([]const User, users, alloc);
     }
     const json_ser_ms = elapsedMs(&timer);
 
-    // ASON serialize
+    // ASUN serialize
     timer = try Timer.start();
     for (0..iters) |_| {
-        _ = try ason.encode([]const User, users, alloc);
+        _ = try asun.encode([]const User, users, alloc);
     }
-    const ason_ser_ms = elapsedMs(&timer);
+    const asun_ser_ms = elapsedMs(&timer);
 
     // JSON deserialize
     timer = try Timer.start();
     for (0..iters) |_| {
-        _ = try ason.jsonDecode([]User, json_1k, alloc);
+        _ = try asun.jsonDecode([]User, json_1k, alloc);
     }
     const json_de_ms = elapsedMs(&timer);
 
-    // ASON deserialize
+    // ASUN deserialize
     timer = try Timer.start();
     for (0..iters) |_| {
-        var d = try ason.decodeZerocopy([]User, ason_1k, alloc);
+        var d = try asun.decodeZerocopy([]User, asun_1k, alloc);
         d.deinit();
     }
-    const ason_de_ms = elapsedMs(&timer);
+    const asun_de_ms = elapsedMs(&timer);
 
     const total_records: f64 = 1000.0 * @as(f64, @floatFromInt(iters));
     const json_ser_rps = total_records / (json_ser_ms / 1000.0);
-    const ason_ser_rps = total_records / (ason_ser_ms / 1000.0);
+    const asun_ser_rps = total_records / (asun_ser_ms / 1000.0);
     const json_de_rps = total_records / (json_de_ms / 1000.0);
-    const ason_de_rps = total_records / (ason_de_ms / 1000.0);
+    const asun_de_rps = total_records / (asun_de_ms / 1000.0);
 
     const json_ser_mbps = @as(f64, @floatFromInt(json_1k.len)) * @as(f64, @floatFromInt(iters)) / (json_ser_ms / 1000.0) / 1_048_576.0;
-    const ason_ser_mbps = @as(f64, @floatFromInt(ason_1k.len)) * @as(f64, @floatFromInt(iters)) / (ason_ser_ms / 1000.0) / 1_048_576.0;
+    const asun_ser_mbps = @as(f64, @floatFromInt(asun_1k.len)) * @as(f64, @floatFromInt(iters)) / (asun_ser_ms / 1000.0) / 1_048_576.0;
 
     print("  Serialize throughput (1000 records x {d} iters):\n", .{iters});
     print("    JSON: {d:.0} records/s  ({d:.1} MB/s)\n", .{ json_ser_rps, json_ser_mbps });
-    print("    ASON: {d:.0} records/s  ({d:.1} MB/s)\n", .{ ason_ser_rps, ason_ser_mbps });
-    print("    Speed: {d:.2}x\n", .{ason_ser_rps / json_ser_rps});
+    print("    ASUN: {d:.0} records/s  ({d:.1} MB/s)\n", .{ asun_ser_rps, asun_ser_mbps });
+    print("    Speed: {d:.2}x\n", .{asun_ser_rps / json_ser_rps});
     print("  Deserialize throughput:\n", .{});
     print("    JSON: {d:.0} records/s\n", .{json_de_rps});
-    print("    ASON: {d:.0} records/s\n", .{ason_de_rps});
-    print("    Speed: {d:.2}x\n", .{ason_de_rps / json_de_rps});
+    print("    ASUN: {d:.0} records/s\n", .{asun_de_rps});
+    print("    Speed: {d:.2}x\n", .{asun_de_rps / json_de_rps});
 }
 
 // ===========================================================================
@@ -702,7 +702,7 @@ pub fn main() !void {
     const alloc = arena.allocator();
 
     print("\xe2\x95\x94\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x97\n", .{});
-    print("\xe2\x95\x91     ASON (Zig) vs JSON Comprehensive Benchmark            \xe2\x95\x91\n", .{});
+    print("\xe2\x95\x91     ASUN (Zig) vs JSON Comprehensive Benchmark            \xe2\x95\x91\n", .{});
     print("\xe2\x95\x9a\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x90\xe2\x95\x9d\n\n", .{});
 
     const iterations: u32 = 100;
@@ -744,20 +744,20 @@ pub fn main() !void {
     print("--- Section 6: Annotated vs Unannotated Schema ---\n\n", .{});
     {
         const users_1k = try generateUsers(alloc, 1000);
-        const untyped_str = try ason.encode([]const User, users_1k, alloc);
-        const typed_str = try ason.encodeTyped([]const User, users_1k, alloc);
+        const untyped_str = try asun.encode([]const User, users_1k, alloc);
+        const typed_str = try asun.encodeTyped([]const User, users_1k, alloc);
 
         const ser_iters: u32 = 200;
 
         var timer = try Timer.start();
         for (0..ser_iters) |_| {
-            _ = try ason.encode([]const User, users_1k, alloc);
+            _ = try asun.encode([]const User, users_1k, alloc);
         }
         const untyped_ms = elapsedMs(&timer);
 
         timer = try Timer.start();
         for (0..ser_iters) |_| {
-            _ = try ason.encodeTyped([]const User, users_1k, alloc);
+            _ = try asun.encodeTyped([]const User, users_1k, alloc);
         }
         const typed_ms = elapsedMs(&timer);
 
