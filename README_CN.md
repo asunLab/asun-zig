@@ -1,6 +1,6 @@
 # ASUN-Zig
 
-高性能 [ASUN](https://github.com/asun-lab/asun)（Array-Schema Unified Notation）Zig 实现。
+高性能 [ASUN](https://github.com/asunLab/asun)（Array-Schema Unified Notation）Zig 实现。
 
 零拷贝二进制解码、SIMD 加速文本处理、编译期类型派发零运行时反射开销。
 

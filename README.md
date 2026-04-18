@@ -1,6 +1,6 @@
 # ASUN-Zig
 
-High-performance [ASUN](https://github.com/asun-lab/asun) (Array-Schema Unified Notation) implementation in Zig 0.15+.
+High-performance [ASUN](https://github.com/asunLab/asun) (Array-Schema Unified Notation) implementation in Zig 0.15+.
 
 Zero-copy binary decoding, SIMD-accelerated text processing, comptime-driven serialization with zero runtime reflection overhead.
 
