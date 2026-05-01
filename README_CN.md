@@ -101,7 +101,7 @@ const from = try asun.jsonDecode(MyStruct, json_str, allocator);
 
 ## 性能
 
-测试环境：Apple M 系列 (arm64)，Zig 0.15.2 ReleaseFast 编译：
+测试环境：Apple M 系列 (arm64)，Zig 0.16 ReleaseFast 编译：
 
 ### 序列化速度（ASUN 对比 JSON）
 
@@ -232,7 +232,7 @@ const Region = struct {
 
 ## Latest Benchmarks
 
-在当前机器上使用 Zig `0.15.2` 实测：
+在当前机器上使用 Zig `0.16` 实测：
 
 - 扁平 1,000 条记录：ASUN 文本序列化 `19.33ms`，JSON `44.37ms`；反序列化 ASUN `51.20ms`，JSON `84.57ms`
 - 扁平 10,000 条记录：ASUN 文本序列化 `32.15ms`，JSON `76.36ms`；反序列化 ASUN `53.05ms`，JSON `106.99ms`

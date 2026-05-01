@@ -1,6 +1,6 @@
 # ASUN-Zig
 
-High-performance [ASUN](https://github.com/asunLab/asun) (Array-Schema Unified Notation) implementation in Zig 0.15+.
+High-performance [ASUN](https://github.com/asunLab/asun) (Array-Schema Unified Notation) implementation in Zig.
 
 Zero-copy binary decoding, SIMD-accelerated text processing, comptime-driven serialization with zero runtime reflection overhead.
 
@@ -101,7 +101,7 @@ const from = try asun.jsonDecode(MyStruct, json_str, allocator);
 
 ## Performance
 
-Benchmarks on Apple M-series (arm64), Zig 0.15.2 ReleaseFast:
+Benchmarks on Apple M-series (arm64), Zig 0.16 ReleaseFast:
 
 ### Serialize Speed (ASUN vs JSON)
 
@@ -232,7 +232,7 @@ Same as the parent ASUN project.
 
 ## Latest Benchmarks
 
-Measured on this machine with Zig `0.15.2`.
+Measured on this machine with Zig `0.16`.
 
 Headline numbers:
 

@@ -2,8 +2,29 @@ const std = @import("std");
 const asun = @import("asun");
 
 const Allocator = std.mem.Allocator;
-const Timer = std.time.Timer;
 const print = std.debug.print;
+
+const Timer = struct {
+    started: u64,
+
+    fn start() !Timer {
+        return .{ .started = try monotonicNow() };
+    }
+
+    fn read(self: *const Timer) u64 {
+        const now = monotonicNow() catch self.started;
+        return now - self.started;
+    }
+};
+
+fn monotonicNow() !u64 {
+    var ts: std.os.linux.timespec = undefined;
+    const rc = std.os.linux.clock_gettime(.MONOTONIC, &ts);
+    if (rc != 0) return error.InvalidFormat;
+    const sec: u64 = @intCast(ts.sec);
+    const nsec: u64 = @intCast(ts.nsec);
+    return sec * std.time.ns_per_s + nsec;
+}
 
 fn stdJsonEncode(value: anytype, alloc: Allocator) ![]u8 {
     return std.json.Stringify.valueAlloc(alloc, value, .{});
@@ -245,7 +266,7 @@ fn benchEntryListBinary(alloc: Allocator) !void {
 }
 
 pub fn main() !void {
-    var gpa_impl: std.heap.GeneralPurposeAllocator(.{}) = .{};
+    var gpa_impl: std.heap.DebugAllocator(.{}) = .{};
     defer _ = gpa_impl.deinit();
     const alloc = gpa_impl.allocator();
 

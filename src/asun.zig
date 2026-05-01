@@ -53,7 +53,7 @@ pub const AsunError = error{
 // ============================================================================
 
 const Writer = struct {
-    buf: std.ArrayList(u8) = .{},
+    buf: std.ArrayList(u8) = .empty,
     gpa: Allocator,
 
     fn init(gpa: Allocator) Writer {
@@ -94,7 +94,7 @@ const Writer = struct {
 const LANES = 16;
 
 /// SIMD-accelerated: check if bytes contain any ASUN special char
-/// Special chars: control (<= 0x1f), comma, parens, brackets, quote, backslash
+/// Special chars: control (<= 0x1f), structural syntax, quote, backslash
 pub inline fn simdHasSpecialChars(bytes: []const u8) bool {
     var i: usize = 0;
 
@@ -238,9 +238,15 @@ inline fn simdSpecialMask(chunk: SimdVec) u16 {
     const rparen = simdCmpeq(chunk, simdSplat(')'));
     const lbracket = simdCmpeq(chunk, simdSplat('['));
     const rbracket = simdCmpeq(chunk, simdSplat(']'));
+    const lbrace = simdCmpeq(chunk, simdSplat('{'));
+    const rbrace = simdCmpeq(chunk, simdSplat('}'));
+    const at = simdCmpeq(chunk, simdSplat('@'));
+    const colon = simdCmpeq(chunk, simdSplat(':'));
+    const lt = simdCmpeq(chunk, simdSplat('<'));
+    const gt = simdCmpeq(chunk, simdSplat('>'));
     const quote = simdCmpeq(chunk, simdSplat('"'));
     const backslash = simdCmpeq(chunk, simdSplat('\\'));
-    return ctrl | comma | lparen | rparen | lbracket | rbracket | quote | backslash;
+    return ctrl | comma | lparen | rparen | lbracket | rbracket | lbrace | rbrace | at | colon | lt | gt | quote | backslash;
 }
 
 inline fn simdEscapeMask(chunk: SimdVec) u16 {
@@ -273,7 +279,7 @@ inline fn simdWhitespaceMask(chunk: SimdVec) u16 {
 }
 
 fn needsQuoteLut(b: u8) bool {
-    return b <= 0x1f or b == ',' or b == '@' or b == '(' or b == ')' or b == '[' or b == ']' or b == '"' or b == '\\';
+    return b <= 0x1f or b == ',' or b == '@' or b == '(' or b == ')' or b == '[' or b == ']' or b == '{' or b == '}' or b == ':' or b == '<' or b == '>' or b == '"' or b == '\\';
 }
 
 // ============================================================================
@@ -706,6 +712,9 @@ fn writeTupleData(comptime T: type, value: T, w: *Writer) !void {
 }
 
 fn serializeValue(comptime T: type, value: T, w: *Writer, typed: bool) !void {
+    if (comptime T == std.json.Value) {
+        return serializeJsonValueAsun(value, w);
+    }
     const info = @typeInfo(T);
     switch (info) {
         .@"struct" => {
@@ -713,11 +722,14 @@ fn serializeValue(comptime T: type, value: T, w: *Writer, typed: bool) !void {
             try w.append(':');
             try writeTupleData(T, value, w);
         },
-        else => return error.UnsupportedType,
+        else => try serializeField(T, value, w),
     }
 }
 
 fn serializeField(comptime T: type, value: T, w: *Writer) !void {
+    if (comptime T == std.json.Value) {
+        return serializeJsonValueAsun(value, w);
+    }
     const info = @typeInfo(T);
     switch (info) {
         .bool => {
@@ -769,10 +781,35 @@ fn serializeField(comptime T: type, value: T, w: *Writer) !void {
     }
 }
 
+fn serializeJsonValueAsun(value: std.json.Value, w: *Writer) !void {
+    switch (value) {
+        .null => {},
+        .bool => |b| try w.appendSlice(if (b) "true" else "false"),
+        .integer => |i| try writeI64(w, i),
+        .float => |f| try writeF64(w, f),
+        .number_string => |s| try w.appendSlice(s),
+        .string => |s| try writeString(w, s),
+        .array => |arr| {
+            try w.append('[');
+            for (arr.items, 0..) |item, i| {
+                if (i > 0) try w.append(',');
+                try serializeJsonValueAsun(item, w);
+            }
+            if (arr.items.len > 0 and arr.items[arr.items.len - 1] == .null) {
+                try w.append(',');
+            }
+            try w.append(']');
+        },
+        .object => return error.UnsupportedType,
+    }
+}
+
 fn needsQuoting(s: []const u8) bool {
     if (s.len == 0) return true;
     if (s[0] == ' ' or s[s.len - 1] == ' ') return true;
     if (mem.eql(u8, s, "true") or mem.eql(u8, s, "false")) return true;
+    if (mem.indexOf(u8, s, "/*") != null or mem.indexOf(u8, s, "*/") != null) return true;
+    if (isStrictExponentFloatToken(s)) return true;
     if (simdHasSpecialChars(s)) return true;
 
     var start: usize = 0;
@@ -788,6 +825,68 @@ fn needsQuoting(s: []const u8) bool {
         if (could_be_number) return true;
     }
     return false;
+}
+
+fn isStrictIntegerToken(s: []const u8) bool {
+    if (s.len == 0) return false;
+    var i: usize = 0;
+    if (s[0] == '-') {
+        if (s.len == 1) return false;
+        i = 1;
+    }
+    while (i < s.len) : (i += 1) {
+        if (!std.ascii.isDigit(s[i])) return false;
+    }
+    return true;
+}
+
+fn isStrictFloatToken(s: []const u8) bool {
+    if (s.len == 0) return false;
+    var i: usize = 0;
+    if (s[0] == '-') {
+        if (s.len == 1) return false;
+        i = 1;
+    }
+    var before: usize = 0;
+    while (i < s.len and std.ascii.isDigit(s[i])) : (i += 1) {
+        before += 1;
+    }
+    if (before == 0 or i >= s.len or s[i] != '.') return false;
+    i += 1;
+    var after: usize = 0;
+    while (i < s.len and std.ascii.isDigit(s[i])) : (i += 1) {
+        after += 1;
+    }
+    return after > 0 and i == s.len;
+}
+
+fn isStrictExponentFloatToken(s: []const u8) bool {
+    if (s.len == 0) return false;
+    var i: usize = 0;
+    if (s[0] == '-') {
+        if (s.len == 1) return false;
+        i = 1;
+    }
+    var before: usize = 0;
+    while (i < s.len and std.ascii.isDigit(s[i])) : (i += 1) {
+        before += 1;
+    }
+    // ABNF requires ≥1 integer digit before optional fraction/exponent.
+    if (before == 0) return false;
+    var after_dot: usize = 0;
+    if (i < s.len and s[i] == '.') {
+        i += 1;
+        while (i < s.len and std.ascii.isDigit(s[i])) : (i += 1) {
+            after_dot += 1;
+        }
+        if (after_dot == 0) return false;
+    }
+    if (i >= s.len or (s[i] != 'e' and s[i] != 'E')) return false;
+    i += 1;
+    if (i < s.len and (s[i] == '-' or s[i] == '+')) i += 1;
+    const exp_start = i;
+    while (i < s.len and std.ascii.isDigit(s[i])) : (i += 1) {}
+    return i > exp_start and i == s.len;
 }
 
 fn writeString(w: *Writer, s: []const u8) !void {
@@ -923,7 +1022,7 @@ fn writeF64(w: *Writer, v: f64) !void {
         return;
     }
     // Fallback: std.fmt
-    var tmp: [64]u8 = undefined;
+    var tmp: [512]u8 = undefined;
     const s = std.fmt.bufPrint(&tmp, "{d}", .{v}) catch return error.InvalidNumber;
     try w.appendSlice(s);
     if (mem.indexOfScalar(u8, s, '.') == null and mem.indexOfScalar(u8, s, 'e') == null) {
@@ -1022,6 +1121,15 @@ fn decodeWithOptions(
         .zero_copy_strings = zero_copy_strings,
     };
     parser.skipWhitespaceAndComments();
+    if (parser.unterminated_comment) return error.UnclosedComment;
+
+    if (comptime T == std.json.Value) {
+        const result = try parser.parseJsonValue();
+        parser.skipWhitespaceAndComments();
+        if (parser.unterminated_comment) return error.UnclosedComment;
+        if (parser.pos < parser.input.len) return error.TrailingCharacters;
+        return result;
+    }
 
     if (comptime isStructSlice(T)) {
         const E = @typeInfo(T).pointer.child;
@@ -1106,6 +1214,7 @@ fn decodeWithOptions(
             try parser.parseStruct(T);
         errdefer freeDecoded(T, result, allocator);
         parser.skipWhitespaceAndComments();
+        if (parser.unterminated_comment) return error.UnclosedComment;
         if (parser.pos < parser.input.len) return error.TrailingCharacters;
         return result;
     }
@@ -1182,6 +1291,7 @@ const Parser = struct {
     allocator: Allocator,
     scratch: Allocator,
     zero_copy_strings: bool,
+    unterminated_comment: bool = false,
 
     fn peekByte(self: *Parser) !u8 {
         if (self.pos < self.input.len) return self.input[self.pos];
@@ -1212,6 +1322,7 @@ const Parser = struct {
                             continue;
                         }
                         self.pos = self.input.len;
+                        self.unterminated_comment = true;
                         return;
                     }
                     return;
@@ -1725,6 +1836,8 @@ const Parser = struct {
             scan_pos += 1;
             switch (esc) {
                 '"', '\\', 'n', 't', 'r' => out_len += 1,
+                'b', 'f' => out_len += 1,
+                ',', '(', ')', '[', ']', '{', '}', '@', '<', '>', ':' => out_len += 1,
                 'u' => {
                     if (scan_pos + 4 > self.input.len) return error.InvalidEscape;
                     const hex = self.input[scan_pos .. scan_pos + 4];
@@ -1781,11 +1894,25 @@ const Parser = struct {
                     out[write_pos] = '\r';
                     write_pos += 1;
                 },
+                'b' => {
+                    out[write_pos] = 0x08;
+                    write_pos += 1;
+                },
+                'f' => {
+                    out[write_pos] = 0x0c;
+                    write_pos += 1;
+                },
+                ',', '(', ')', '[', ']', '{', '}', '@', '<', '>', ':' => {
+                    out[write_pos] = esc;
+                    write_pos += 1;
+                },
                 'u' => {
                     if (read_pos + 4 > scan_pos) return error.InvalidEscape;
                     const hex = self.input[read_pos .. read_pos + 4];
                     const cp = std.fmt.parseInt(u21, hex, 16) catch return error.InvalidEscape;
-                    const len = std.unicode.utf8Encode(cp, out[write_pos .. write_pos + 4]) catch return error.InvalidEscape;
+                    var utf8_buf: [4]u8 = undefined;
+                    const len = std.unicode.utf8Encode(cp, &utf8_buf) catch return error.InvalidEscape;
+                    @memcpy(out[write_pos .. write_pos + len], utf8_buf[0..len]);
                     write_pos += len;
                     read_pos += 4;
                 },
@@ -1799,15 +1926,56 @@ const Parser = struct {
 
     fn parsePlainString(self: *Parser) ![]const u8 {
         const start = self.pos;
-        const end_pos = simdFindPlainDelimiter(self.input, self.pos);
-        self.pos = end_pos;
-        var end = end_pos;
-        while (end > start and (self.input[end - 1] == ' ' or self.input[end - 1] == '\t')) {
-            end -= 1;
+        var end_pos = simdFindPlainDelimiter(self.input, self.pos);
+        // Fast path: no escapes — return zero-copy / dupe slice.
+        if (end_pos >= self.input.len or self.input[end_pos] != '\\') {
+            self.pos = end_pos;
+            var end = end_pos;
+            while (end > start and (self.input[end - 1] == ' ' or self.input[end - 1] == '\t')) {
+                end -= 1;
+            }
+            if (end == start) return "";
+            const slice = self.input[start..end];
+            return if (self.zero_copy_strings) slice else self.allocator.dupe(u8, slice);
         }
-        if (end == start) return "";
-        const slice = self.input[start..end];
-        return if (self.zero_copy_strings) slice else self.allocator.dupe(u8, slice);
+
+        // Slow path: at least one backslash escape — collect into ArrayList.
+        var buf: std.ArrayList(u8) = .empty;
+        errdefer buf.deinit(self.allocator);
+        try buf.appendSlice(self.allocator, self.input[start..end_pos]);
+        self.pos = end_pos;
+        while (self.pos < self.input.len and self.input[self.pos] == '\\') {
+            self.pos += 1;
+            if (self.pos >= self.input.len) return error.InvalidEscape;
+            const esc = self.input[self.pos];
+            self.pos += 1;
+            switch (esc) {
+                'n' => try buf.append(self.allocator, '\n'),
+                't' => try buf.append(self.allocator, '\t'),
+                'r' => try buf.append(self.allocator, '\r'),
+                'b' => try buf.append(self.allocator, 0x08),
+                'f' => try buf.append(self.allocator, 0x0c),
+                '"', '\\', ',', '(', ')', '[', ']', '{', '}', '@', '<', '>', ':' => try buf.append(self.allocator, esc),
+                'u' => {
+                    if (self.pos + 4 > self.input.len) return error.InvalidEscape;
+                    const hex = self.input[self.pos .. self.pos + 4];
+                    const cp = std.fmt.parseInt(u21, hex, 16) catch return error.InvalidEscape;
+                    var utf8_buf: [4]u8 = undefined;
+                    const len = std.unicode.utf8Encode(cp, &utf8_buf) catch return error.InvalidEscape;
+                    try buf.appendSlice(self.allocator, utf8_buf[0..len]);
+                    self.pos += 4;
+                },
+                else => return error.InvalidEscape,
+            }
+            end_pos = simdFindPlainDelimiter(self.input, self.pos);
+            try buf.appendSlice(self.allocator, self.input[self.pos..end_pos]);
+            self.pos = end_pos;
+        }
+        // Trim trailing space/tab.
+        while (buf.items.len > 0 and (buf.items[buf.items.len - 1] == ' ' or buf.items[buf.items.len - 1] == '\t')) {
+            buf.items.len -= 1;
+        }
+        return buf.toOwnedSlice(self.allocator);
     }
 
     fn parseArray(self: *Parser, comptime Child: type) ![]Child {
@@ -1844,6 +2012,94 @@ const Parser = struct {
         }
 
         return result.toOwnedSlice(self.allocator);
+    }
+
+    fn parseJsonValue(self: *Parser) anyerror!std.json.Value {
+        self.skipWhitespaceAndComments();
+        if (self.pos >= self.input.len) return .null;
+        const b = self.input[self.pos];
+        return switch (b) {
+            '[' => self.parseJsonArray(),
+            '"' => .{ .string = try self.parseQuotedString() },
+            ',', ']' => .null,
+            else => self.parseJsonPlainValue(),
+        };
+    }
+
+    fn parseJsonArray(self: *Parser) anyerror!std.json.Value {
+        if ((try self.peekByte()) != '[') return error.InvalidFormat;
+        self.pos += 1;
+        var items = std.json.Array.init(self.allocator);
+        errdefer items.deinit();
+
+        self.skipWhitespaceAndComments();
+        if (self.pos < self.input.len and self.input[self.pos] == ']') {
+            self.pos += 1;
+            return .{ .array = items };
+        }
+
+        while (true) {
+            self.skipWhitespaceAndComments();
+            if (self.pos < self.input.len and self.input[self.pos] == ']') {
+                self.pos += 1;
+                break;
+            }
+            const item = try self.parseJsonValue();
+            try items.append(item);
+            self.skipWhitespaceAndComments();
+            if (self.pos >= self.input.len) return error.Eof;
+            if (self.input[self.pos] == ',') {
+                self.pos += 1;
+                self.skipWhitespaceAndComments();
+                if (self.pos < self.input.len and self.input[self.pos] == ']') {
+                    if (item != .null) {
+                        self.pos += 1;
+                        break;
+                    }
+                }
+                continue;
+            }
+            if (self.input[self.pos] == ']') {
+                self.pos += 1;
+                break;
+            }
+            return error.InvalidFormat;
+        }
+        return .{ .array = items };
+    }
+
+    fn parseJsonPlainValue(self: *Parser) anyerror!std.json.Value {
+        // If the token contains backslash escapes, defer to parsePlainString
+        // (which builds an unescaped owned string). Such a string can never
+        // be a valid number/bool/null token, so always return as string.
+        const probe = simdFindPlainDelimiter(self.input, self.pos);
+        if (probe < self.input.len and self.input[probe] == '\\') {
+            const decoded = try self.parsePlainString();
+            return .{ .string = decoded };
+        }
+
+        const start = self.pos;
+        const end_pos = probe;
+        self.pos = end_pos;
+        var end = end_pos;
+        while (end > start and (self.input[end - 1] == ' ' or self.input[end - 1] == '\t')) {
+            end -= 1;
+        }
+        if (end == start) return .null;
+        const slice = self.input[start..end];
+        if (mem.eql(u8, slice, "true")) return .{ .bool = true };
+        if (mem.eql(u8, slice, "false")) return .{ .bool = false };
+        if (isStrictIntegerToken(slice)) {
+            const parsed = std.fmt.parseInt(i64, slice, 10) catch
+                return .{ .string = if (self.zero_copy_strings) slice else try self.allocator.dupe(u8, slice) };
+            return .{ .integer = parsed };
+        }
+        if (isStrictFloatToken(slice) or isStrictExponentFloatToken(slice)) {
+            const parsed = std.fmt.parseFloat(f64, slice) catch
+                return .{ .string = if (self.zero_copy_strings) slice else try self.allocator.dupe(u8, slice) };
+            return .{ .float = parsed };
+        }
+        return .{ .string = if (self.zero_copy_strings) slice else try self.allocator.dupe(u8, slice) };
     }
 
     // ========================================================================
@@ -2696,7 +2952,7 @@ const JsonParser = struct {
         self.skipWs();
         if (self.pos >= self.input.len or self.input[self.pos] != '"') return error.InvalidFormat;
         self.pos += 1;
-        var result: std.ArrayList(u8) = .{};
+        var result: std.ArrayList(u8) = .empty;
         errdefer result.deinit(self.allocator);
         while (self.pos < self.input.len) {
             const b = self.input[self.pos];
@@ -2738,7 +2994,7 @@ const JsonParser = struct {
         self.skipWs();
         if (self.pos >= self.input.len or self.input[self.pos] != '[') return error.InvalidFormat;
         self.pos += 1;
-        var result: std.ArrayList(Child) = .{};
+        var result: std.ArrayList(Child) = .empty;
         errdefer result.deinit(self.allocator);
         self.skipWs();
         if (self.pos < self.input.len and self.input[self.pos] == ']') {

@@ -221,7 +221,7 @@ fn pct_smaller(a: usize, b: usize) f64 {
 // ============================================================================
 
 pub fn main() !void {
-    var gpa_impl: std.heap.GeneralPurposeAllocator(.{}) = .{};
+    var gpa_impl: std.heap.DebugAllocator(.{}) = .{};
     defer _ = gpa_impl.deinit();
     var arena = std.heap.ArenaAllocator.init(gpa_impl.allocator());
     defer arena.deinit();
