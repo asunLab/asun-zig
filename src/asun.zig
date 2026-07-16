@@ -8,18 +8,18 @@
 //!   encodeBinary(T, value, allocator) -> []u8
 //!   decodeBinary(T, input) -> T           (zero-copy where possible)
 //!
-//! Wire format (binary): little-endian, no field names, positional.
+//! Wire format (binary): LEB128 varint, no field names, positional
+//! (matches the Rust reference — cross-language binary compatible).
 //!   bool  → 1 byte (0/1)
 //!   i8    → 1 byte
-//!   i16   → 2 bytes LE
-//!   i32   → 4 bytes LE
-//!   i64   → 8 bytes LE
-//!   u8..u64 → same widths LE
+//!   u8    → 1 byte
+//!   i16/i32/i64 → zigzag + LEB128 varint
+//!   u16/u32/u64 → LEB128 unsigned varint
 //!   f32   → 4 bytes LE (IEEE 754 bitcast)
 //!   f64   → 8 bytes LE (IEEE 754 bitcast)
-//!   []const u8 (string) → u32 LE length + UTF-8 bytes (zero-copy on decode)
+//!   []const u8 (string) → uvarint length + UTF-8 bytes (zero-copy on decode)
 //!   ?T    → u8 tag (0=null,1=some) + [T if some]
-//!   []T   → u32 LE count + [T × count]
+//!   []T   → uvarint count + [T × count]
 //!   struct → fields in declaration order
 
 const std = @import("std");
@@ -2431,7 +2431,7 @@ pub fn encodeBinary(comptime T: type, value: T, allocator: Allocator) ![]u8 {
     errdefer w.deinit();
     if (comptime isStructSlice(T)) {
         const E = @typeInfo(T).pointer.child;
-        try binWriteU32(&w, @intCast(value.len));
+        try binWriteUvarint(&w, @intCast(value.len));
         for (value) |v| {
             try binSerialize(E, v, &w);
         }
@@ -2448,20 +2448,14 @@ fn binSerialize(comptime T: type, value: T, w: *Writer) !void {
         .int => |i_info| {
             switch (i_info.bits) {
                 8 => try w.append(@bitCast(value)),
-                16 => {
-                    const T16 = if (i_info.signedness == .signed) i16 else u16;
-                    const v: T16 = @intCast(value);
-                    try w.appendSlice(&mem.toBytes(mem.nativeToLittle(T16, v)));
-                },
-                32 => {
-                    const T32 = if (i_info.signedness == .signed) i32 else u32;
-                    const v: T32 = @intCast(value);
-                    try w.appendSlice(&mem.toBytes(mem.nativeToLittle(T32, v)));
-                },
-                64 => {
-                    const T64 = if (i_info.signedness == .signed) i64 else u64;
-                    const v: T64 = @intCast(value);
-                    try w.appendSlice(&mem.toBytes(mem.nativeToLittle(T64, v)));
+                16, 32, 64 => {
+                    if (i_info.signedness == .signed) {
+                        const v: i64 = @intCast(value);
+                        try binWriteIvarint(w, v);
+                    } else {
+                        const v: u64 = @intCast(value);
+                        try binWriteUvarint(w, v);
+                    }
                 },
                 else => return error.UnsupportedType,
             }
@@ -2481,11 +2475,12 @@ fn binSerialize(comptime T: type, value: T, w: *Writer) !void {
         },
         .pointer => |ptr| {
             if (ptr.size == .slice and ptr.child == u8) {
-                try binWriteU32(w, @intCast(value.len));
+                try binWriteUvarint(w, @intCast(value.len));
                 try simdBulkExtend(w, value);
             } else if (ptr.size == .slice) {
-                try binWriteU32(w, @intCast(value.len));
-                if (comptime isNumericType(ptr.child)) {
+                try binWriteUvarint(w, @intCast(value.len));
+                if (comptime isBulkCopyType(ptr.child)) {
+                    // i8/u8/f32/f64 keep their fixed width → contiguous memcpy.
                     const byte_len = value.len * @sizeOf(ptr.child);
                     const bytes: [*]const u8 = @ptrCast(value.ptr);
                     try simdBulkExtend(w, bytes[0..byte_len]);
@@ -2520,8 +2515,27 @@ fn isNumericType(comptime T: type) bool {
     return info == .int or info == .float;
 }
 
-fn binWriteU32(w: *Writer, v: u32) !void {
-    try w.appendSlice(&mem.toBytes(mem.nativeToLittle(u32, v)));
+/// Types that keep a fixed byte width in the varint wire format, so slices of
+/// them can be bulk-memcpy'd: i8/u8 (1 byte) and floats (4/8 bytes LE).
+fn isBulkCopyType(comptime T: type) bool {
+    const info = @typeInfo(T);
+    return info == .float or (info == .int and info.int.bits == 8);
+}
+
+/// LEB128 unsigned varint.
+fn binWriteUvarint(w: *Writer, value: u64) !void {
+    var v = value;
+    while (v >= 0x80) {
+        try w.append(@as(u8, @truncate(v)) | 0x80);
+        v >>= 7;
+    }
+    try w.append(@truncate(v));
+}
+
+/// zigzag + LEB128 signed varint.
+fn binWriteIvarint(w: *Writer, value: i64) !void {
+    const zz: u64 = @bitCast((value << 1) ^ (value >> 63));
+    try binWriteUvarint(w, zz);
 }
 
 // ============================================================================
@@ -2533,7 +2547,7 @@ pub fn decodeBinary(comptime T: type, data: []const u8, allocator: Allocator) !T
     var reader = BinReader{ .data = data, .pos = 0, .allocator = allocator };
     if (comptime isStructSlice(T)) {
         const E = @typeInfo(T).pointer.child;
-        const count = try reader.readU32();
+        const count: usize = @intCast(try reader.readUvarint());
         var result = try std.ArrayList(E).initCapacity(allocator, count);
         errdefer {
             for (result.items) |item| freeBinaryDecoded(E, item, allocator);
@@ -2649,9 +2663,30 @@ const BinReader = struct {
         return @bitCast(bits);
     }
 
+    /// LEB128 unsigned varint.
+    fn readUvarint(self: *BinReader) !u64 {
+        var result: u64 = 0;
+        var shift: u6 = 0;
+        while (true) {
+            if (self.pos >= self.data.len) return error.Eof;
+            const b = self.data[self.pos];
+            self.pos += 1;
+            result |= @as(u64, b & 0x7F) << shift;
+            if (b & 0x80 == 0) return result;
+            if (shift >= 63) return error.Overflow;
+            shift += 7;
+        }
+    }
+
+    /// zigzag + LEB128 signed varint.
+    fn readIvarint(self: *BinReader) !i64 {
+        const v = try self.readUvarint();
+        return @bitCast((v >> 1) ^ (~(v & 1) +% 1));
+    }
+
     /// Zero-copy string read: returns slice into input data
     inline fn readStrZerocopy(self: *BinReader) ![]const u8 {
-        const len = try self.readU32();
+        const len = try self.readUvarint();
         try self.ensure(len);
         const slice = self.data[self.pos .. self.pos + len];
         self.pos += len;
@@ -2668,17 +2703,9 @@ const BinReader = struct {
                         if (i_info.signedness == .signed) return try self.readI8();
                         return try self.readU8();
                     },
-                    16 => {
-                        if (i_info.signedness == .signed) return try self.readI16();
-                        return try self.readU16();
-                    },
-                    32 => {
-                        if (i_info.signedness == .signed) return try self.readI32();
-                        return @bitCast(try self.readU32());
-                    },
-                    64 => {
-                        if (i_info.signedness == .signed) return try self.readI64();
-                        return try self.readU64();
+                    16, 32, 64 => {
+                        if (i_info.signedness == .signed) return @intCast(try self.readIvarint());
+                        return @intCast(try self.readUvarint());
                     },
                     else => return error.UnsupportedType,
                 }
@@ -2694,8 +2721,8 @@ const BinReader = struct {
                 if (ptr.size == .slice and ptr.child == u8) {
                     return try self.readStrZerocopy();
                 } else if (ptr.size == .slice) {
-                    const count = try self.readU32();
-                    if (comptime isNumericType(ptr.child)) {
+                    const count: usize = @intCast(try self.readUvarint());
+                    if (comptime isBulkCopyType(ptr.child)) {
                         const byte_len = count * @sizeOf(ptr.child);
                         try self.ensure(byte_len);
                         const res = try self.allocator.alloc(ptr.child, count);
