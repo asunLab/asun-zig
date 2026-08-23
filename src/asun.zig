@@ -985,7 +985,16 @@ fn writeF64(w: *Writer, v: f64) !void {
         try w.appendSlice("-Inf");
         return;
     }
-    // Fast path: integer-valued float
+    // Preserve the sign of negative zero, which the integer fast-path below
+    // would otherwise flatten to "0.0" (P1-4).
+    if (v == 0.0 and std.math.signbit(v)) {
+        try w.appendSlice("-0.0");
+        return;
+    }
+    // Fast path: integer-valued float renders as "<int>.0". The former
+    // x10/x100 fast-paths produced non-shortest / non-round-tripping output
+    // for values such as 0.1 or 2.675, so everything else goes through the
+    // shortest-round-trip formatter below.
     if (v == @trunc(v) and @abs(v) < 1e15) {
         if (v < 0) {
             try w.append('-');
@@ -996,32 +1005,7 @@ fn writeF64(w: *Writer, v: f64) !void {
         try w.appendSlice(".0");
         return;
     }
-    // Fast path: 1 decimal place
-    const v10 = v * 10.0;
-    if (v10 == @trunc(v10) and @abs(v10) < 1e18) {
-        const iv: i64 = @intFromFloat(v10);
-        if (iv < 0) try w.append('-');
-        const uv: u64 = if (iv < 0) @intCast(-iv) else @intCast(iv);
-        try writeU64(w, uv / 10);
-        try w.append('.');
-        try w.append(@as(u8, @intCast(uv % 10)) + '0');
-        return;
-    }
-    // Fast path: 2 decimal places
-    const v100 = v * 100.0;
-    if (v100 == @trunc(v100) and @abs(v100) < 1e18) {
-        const iv: i64 = @intFromFloat(v100);
-        if (iv < 0) try w.append('-');
-        const uv: u64 = if (iv < 0) @intCast(-iv) else @intCast(iv);
-        try writeU64(w, uv / 100);
-        try w.append('.');
-        const frac = uv % 100;
-        try w.append(DEC_DIGITS[frac * 2]);
-        const d2 = DEC_DIGITS[frac * 2 + 1];
-        if (d2 != '0') try w.append(d2);
-        return;
-    }
-    // Fallback: std.fmt
+    // Fallback: std.fmt (shortest round-trip)
     var tmp: [512]u8 = undefined;
     const s = std.fmt.bufPrint(&tmp, "{d}", .{v}) catch return error.InvalidNumber;
     try w.appendSlice(s);
@@ -1090,6 +1074,42 @@ fn unwrapOptional(comptime T: type) type {
 
 // Schema-aware decoding types
 const MAX_SCHEMA = 64;
+
+// Bounds recursion in every self/mutually-recursive parser so deeply nested
+// payloads raise error.MaxDepthExceeded instead of overflowing the stack (P0-2).
+const MAX_DEPTH = 128;
+
+// Decode a \uXXXX escape whose 4 hex digits start at `input[at]` (the leading
+// "\u" is already consumed). Combines a high surrogate (0xD800-0xDBFF) with an
+// immediately following "\uXXXX" low surrogate (0xDC00-0xDFFF) into a single
+// astral code point; rejects lone/unpaired surrogates and bad hex rather than
+// emitting broken UTF-8 (P2-7). Returns the UTF-8 bytes and how many input
+// bytes were consumed *after* `at` (4, or 10 when a pair was combined).
+const UnicodeEscape = struct { buf: [4]u8, len: usize, consumed: usize };
+
+fn decodeUnicodeEscape(input: []const u8, at: usize) !UnicodeEscape {
+    if (at + 4 > input.len) return error.InvalidEscape;
+    const hi = std.fmt.parseInt(u16, input[at .. at + 4], 16) catch return error.InvalidEscape;
+    var cp: u21 = hi;
+    var consumed: usize = 4;
+    if (hi >= 0xD800 and hi <= 0xDBFF) {
+        // High surrogate: require a following \uXXXX low surrogate.
+        const lo_at = at + 4;
+        if (lo_at + 6 > input.len or input[lo_at] != '\\' or input[lo_at + 1] != 'u') {
+            return error.InvalidEscape;
+        }
+        const lo = std.fmt.parseInt(u16, input[lo_at + 2 .. lo_at + 6], 16) catch return error.InvalidEscape;
+        if (lo < 0xDC00 or lo > 0xDFFF) return error.InvalidEscape;
+        cp = 0x10000 + (@as(u21, hi - 0xD800) << 10) + (lo - 0xDC00);
+        consumed = 10;
+    } else if (hi >= 0xDC00 and hi <= 0xDFFF) {
+        // Lone low surrogate.
+        return error.InvalidEscape;
+    }
+    var res = UnicodeEscape{ .buf = undefined, .len = 0, .consumed = consumed };
+    res.len = std.unicode.utf8Encode(cp, &res.buf) catch return error.InvalidEscape;
+    return res;
+}
 const SchemaField = struct {
     name: []const u8,
     sub_fields: ?[]SchemaField = null,
@@ -1292,6 +1312,7 @@ const Parser = struct {
     scratch: Allocator,
     zero_copy_strings: bool,
     unterminated_comment: bool = false,
+    depth: u32 = 0,
 
     fn peekByte(self: *Parser) !u8 {
         if (self.pos < self.input.len) return self.input[self.pos];
@@ -1745,10 +1766,16 @@ const Parser = struct {
             negative = true;
             self.pos += 1;
         }
-        var val: i128 = 0;
+        // Accumulate the magnitude as u64 with an explicit overflow check so a
+        // value outside the target type raises error.Overflow instead of
+        // panicking on @intCast (P1-5).
+        const lim: u64 = if (negative) @as(u64, std.math.maxInt(i64)) + 1 else std.math.maxInt(i64);
+        var mag: u64 = 0;
         var found = false;
         while (self.pos < self.input.len and std.ascii.isDigit(self.input[self.pos])) {
-            val = val * 10 + @as(i128, self.input[self.pos] - '0');
+            const dg: u64 = self.input[self.pos] - '0';
+            if (mag > (lim - dg) / 10) return error.Overflow;
+            mag = mag * 10 + dg;
             self.pos += 1;
             found = true;
         }
@@ -1759,8 +1786,11 @@ const Parser = struct {
             }
         }
         if (!found) return error.InvalidNumber;
-        if (negative) val = -val;
-        return @intCast(val);
+        const val: i64 = if (negative)
+            (if (mag == 0) 0 else -@as(i64, @intCast(mag - 1)) - 1)
+        else
+            @intCast(mag);
+        return std.math.cast(T, val) orelse error.Overflow;
     }
 
     fn parseFloat(self: *Parser, comptime T: type) !T {
@@ -1839,13 +1869,9 @@ const Parser = struct {
                 'b', 'f' => out_len += 1,
                 ',', '(', ')', '[', ']', '{', '}', '@', '<', '>', ':' => out_len += 1,
                 'u' => {
-                    if (scan_pos + 4 > self.input.len) return error.InvalidEscape;
-                    const hex = self.input[scan_pos .. scan_pos + 4];
-                    const cp = std.fmt.parseInt(u21, hex, 16) catch return error.InvalidEscape;
-                    var utf8_buf: [4]u8 = undefined;
-                    const len = std.unicode.utf8Encode(cp, &utf8_buf) catch return error.InvalidEscape;
-                    out_len += len;
-                    scan_pos += 4;
+                    const esc_u = try decodeUnicodeEscape(self.input, scan_pos);
+                    out_len += esc_u.len;
+                    scan_pos += esc_u.consumed;
                 },
                 else => return error.InvalidEscape,
             }
@@ -1907,14 +1933,10 @@ const Parser = struct {
                     write_pos += 1;
                 },
                 'u' => {
-                    if (read_pos + 4 > scan_pos) return error.InvalidEscape;
-                    const hex = self.input[read_pos .. read_pos + 4];
-                    const cp = std.fmt.parseInt(u21, hex, 16) catch return error.InvalidEscape;
-                    var utf8_buf: [4]u8 = undefined;
-                    const len = std.unicode.utf8Encode(cp, &utf8_buf) catch return error.InvalidEscape;
-                    @memcpy(out[write_pos .. write_pos + len], utf8_buf[0..len]);
-                    write_pos += len;
-                    read_pos += 4;
+                    const esc_u = try decodeUnicodeEscape(self.input, read_pos);
+                    @memcpy(out[write_pos .. write_pos + esc_u.len], esc_u.buf[0..esc_u.len]);
+                    write_pos += esc_u.len;
+                    read_pos += esc_u.consumed;
                 },
                 else => return error.InvalidEscape,
             }
@@ -1957,13 +1979,9 @@ const Parser = struct {
                 'f' => try buf.append(self.allocator, 0x0c),
                 '"', '\\', ',', '(', ')', '[', ']', '{', '}', '@', '<', '>', ':' => try buf.append(self.allocator, esc),
                 'u' => {
-                    if (self.pos + 4 > self.input.len) return error.InvalidEscape;
-                    const hex = self.input[self.pos .. self.pos + 4];
-                    const cp = std.fmt.parseInt(u21, hex, 16) catch return error.InvalidEscape;
-                    var utf8_buf: [4]u8 = undefined;
-                    const len = std.unicode.utf8Encode(cp, &utf8_buf) catch return error.InvalidEscape;
-                    try buf.appendSlice(self.allocator, utf8_buf[0..len]);
-                    self.pos += 4;
+                    const esc_u = try decodeUnicodeEscape(self.input, self.pos);
+                    try buf.appendSlice(self.allocator, esc_u.buf[0..esc_u.len]);
+                    self.pos += esc_u.consumed;
                 },
                 else => return error.InvalidEscape,
             }
@@ -2027,6 +2045,9 @@ const Parser = struct {
     }
 
     fn parseJsonArray(self: *Parser) anyerror!std.json.Value {
+        if (self.depth >= MAX_DEPTH) return error.MaxDepthExceeded;
+        self.depth += 1;
+        defer self.depth -= 1;
         if ((try self.peekByte()) != '[') return error.InvalidFormat;
         self.pos += 1;
         var items = std.json.Array.init(self.allocator);
@@ -2135,6 +2156,9 @@ const Parser = struct {
     }
 
     fn parseSchemaIntoFields(self: *Parser, buf: *[MAX_SCHEMA]SchemaField) anyerror!usize {
+        if (self.depth >= MAX_DEPTH) return error.MaxDepthExceeded;
+        self.depth += 1;
+        defer self.depth -= 1;
         if (self.pos >= self.input.len or self.input[self.pos] != '{') return error.ExpectedOpenBrace;
         self.pos += 1;
         var count: usize = 0;
@@ -2704,8 +2728,11 @@ const BinReader = struct {
                         return try self.readU8();
                     },
                     16, 32, 64 => {
-                        if (i_info.signedness == .signed) return @intCast(try self.readIvarint());
-                        return @intCast(try self.readUvarint());
+                        // Narrowing i64/u64 → the target width must fail on
+                        // out-of-range rather than panic on @intCast (P1-5).
+                        if (i_info.signedness == .signed)
+                            return std.math.cast(T, try self.readIvarint()) orelse error.Overflow;
+                        return std.math.cast(T, try self.readUvarint()) orelse error.Overflow;
                     },
                     else => return error.UnsupportedType,
                 }
@@ -2933,9 +2960,13 @@ const JsonParser = struct {
             negative = true;
             self.pos += 1;
         }
-        var val: i128 = 0;
+        // Bounded magnitude accumulation with overflow check (P1-5).
+        const lim: u64 = if (negative) @as(u64, std.math.maxInt(i64)) + 1 else std.math.maxInt(i64);
+        var mag: u64 = 0;
         while (self.pos < self.input.len and std.ascii.isDigit(self.input[self.pos])) {
-            val = val * 10 + @as(i128, self.input[self.pos] - '0');
+            const dg: u64 = self.input[self.pos] - '0';
+            if (mag > (lim - dg) / 10) return error.Overflow;
+            mag = mag * 10 + dg;
             self.pos += 1;
         }
         if (self.pos < self.input.len and self.input[self.pos] == '.') {
@@ -2944,8 +2975,11 @@ const JsonParser = struct {
                 self.pos += 1;
             }
         }
-        if (negative) val = -val;
-        return @intCast(val);
+        const val: i64 = if (negative)
+            (if (mag == 0) 0 else -@as(i64, @intCast(mag - 1)) - 1)
+        else
+            @intCast(mag);
+        return std.math.cast(T, val) orelse error.Overflow;
     }
 
     fn parseJsonFloat(self: *JsonParser, comptime T: type) !T {
@@ -2999,13 +3033,9 @@ const JsonParser = struct {
                     't' => try result.append(self.allocator, '\t'),
                     'r' => try result.append(self.allocator, '\r'),
                     'u' => {
-                        if (self.pos + 4 > self.input.len) return error.InvalidEscape;
-                        const hex = self.input[self.pos .. self.pos + 4];
-                        const cp = std.fmt.parseInt(u21, hex, 16) catch return error.InvalidEscape;
-                        var utf8_buf: [4]u8 = undefined;
-                        const len = std.unicode.utf8Encode(cp, &utf8_buf) catch return error.InvalidEscape;
-                        try result.appendSlice(self.allocator, utf8_buf[0..len]);
-                        self.pos += 4;
+                        const esc_u = try decodeUnicodeEscape(self.input, self.pos);
+                        try result.appendSlice(self.allocator, esc_u.buf[0..esc_u.len]);
+                        self.pos += esc_u.consumed;
                     },
                     else => try result.append(self.allocator, esc),
                 }
@@ -3642,4 +3672,72 @@ test "decode rejects invalid schema types" {
     try std.testing.expectError(error.InvalidSchemaType, decode(T, "{active@flagx}:(true)", allocator));
     try std.testing.expectError(error.InvalidSchemaType, decode(T, "{tags@[textx]}:([Alice])", allocator));
     try std.testing.expectError(error.InvalidSchemaType, decode(T, "{profile@{name@textx}}:((Alice))", allocator));
+}
+
+// P0-2: deeply nested untyped/dynamic input must error, not overflow the stack.
+test "P0-2 deep nesting bounded" {
+    const allocator = std.testing.allocator;
+    var buf: [4000]u8 = undefined;
+    @memset(buf[0..2000], '[');
+    @memset(buf[2000..4000], ']');
+    try std.testing.expectError(error.MaxDepthExceeded, decode(std.json.Value, &buf, allocator));
+}
+
+test "P0-2 nesting within limit ok" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var buf: [200]u8 = undefined;
+    @memset(buf[0..100], '[');
+    @memset(buf[100..200], ']');
+    const v = try decode(std.json.Value, &buf, arena.allocator());
+    try std.testing.expect(v == .array);
+}
+
+// P1-4: -0.0 keeps its sign; fractional doubles round-trip.
+test "P1-4 negative zero and float roundtrip" {
+    const allocator = std.testing.allocator;
+    const T = struct { v: f64 };
+
+    const nz = try encode(T, .{ .v = -0.0 }, allocator);
+    defer allocator.free(nz);
+    try std.testing.expectEqualStrings("{v}:(-0.0)", nz);
+
+    const vals = [_]f64{ 0.1, 0.2, 0.3, 8.61, 2.675, 9.95, 1.15, -0.3 };
+    for (vals) |x| {
+        const enc = try encode(T, .{ .v = x }, allocator);
+        defer allocator.free(enc);
+        const dec = try decode(T, enc, allocator);
+        try std.testing.expectEqual(x, dec.v);
+    }
+}
+
+// P1-5: integer out of range must error, not panic/wrap.
+test "P1-5 integer overflow rejected" {
+    const allocator = std.testing.allocator;
+    const T = struct { v: i64 };
+    try std.testing.expectError(error.Overflow, decode(T, "{v}:(9223372036854775808)", allocator));
+    try std.testing.expectError(error.Overflow, decode(T, "{v}:(-9223372036854775809)", allocator));
+
+    const lo = try decode(T, "{v}:(-9223372036854775808)", allocator);
+    try std.testing.expectEqual(@as(i64, std.math.minInt(i64)), lo.v);
+    const hi = try decode(T, "{v}:(9223372036854775807)", allocator);
+    try std.testing.expectEqual(@as(i64, std.math.maxInt(i64)), hi.v);
+}
+
+// P2-7: \uXXXX combines surrogate pairs and rejects lone/unpaired ones.
+test "P2-7 surrogate pairs combined" {
+    const allocator = std.testing.allocator;
+    const T = struct { s: []const u8 };
+    const dec = try decode(T, "{s}:(\"\\uD83D\\uDE00\")", allocator);
+    defer allocator.free(dec.s);
+    try std.testing.expectEqualStrings("\u{1F600}", dec.s);
+}
+
+test "P2-7 lone surrogate rejected" {
+    const allocator = std.testing.allocator;
+    const T = struct { s: []const u8 };
+    try std.testing.expectError(error.InvalidEscape, decode(T, "{s}:(\"\\uD800\")", allocator));
+    try std.testing.expectError(error.InvalidEscape, decode(T, "{s}:(\"\\uDC00\")", allocator));
+    try std.testing.expectError(error.InvalidEscape, decode(T, "{s}:(\"\\uD83Dabcd\")", allocator));
+    try std.testing.expectError(error.InvalidEscape, decode(T, "{s}:(\"\\u00ZZ\")", allocator));
 }
