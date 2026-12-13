@@ -199,8 +199,8 @@ fn deepEql(comptime T: type, a: T, b: T) bool {
             return a == b;
         },
         .@"struct" => |s| {
-            inline for (s.fields) |field| {
-                if (!deepEql(field.type, @field(a, field.name), @field(b, field.name))) return false;
+            inline for (s.field_names, s.field_types) |field_name, FT| {
+                if (!deepEql(FT, @field(a, field_name), @field(b, field_name))) return false;
             }
             return true;
         },

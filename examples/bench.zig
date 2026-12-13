@@ -17,12 +17,11 @@ const Timer = struct {
 };
 
 fn monotonicNow() !u64 {
-    var ts: std.os.linux.timespec = undefined;
-    const rc = std.os.linux.clock_gettime(.MONOTONIC, &ts);
-    if (rc != 0) return error.InvalidFormat;
-    const sec: u64 = @intCast(ts.sec);
-    const nsec: u64 = @intCast(ts.nsec);
-    return sec * std.time.ns_per_s + nsec;
+    // Portable monotonic clock (Zig 0.17 std.Io); the former raw
+    // std.os.linux.clock_gettime call did not build on macOS.
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const ts = std.Io.Clock.awake.now(io);
+    return @intCast(ts.nanoseconds);
 }
 
 // ===========================================================================

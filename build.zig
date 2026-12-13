@@ -60,4 +60,28 @@ pub fn build(b: *std.Build) void {
     });
     const run_cross = b.addRunArtifact(cross_tests);
     test_step.dependOn(&run_cross.step);
+
+    // ASUN 1.6 grammar behavior tests
+    const v16_mod = b.createModule(.{
+        .root_source_file = b.path("tests/v16_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    v16_mod.addImport("asun", asun_mod);
+    const v16_tests = b.addTest(.{
+        .root_module = v16_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(v16_tests).step);
+
+    // ASUN 1.7 semantic rule tests
+    const v17_mod = b.createModule(.{
+        .root_source_file = b.path("tests/v17_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    v17_mod.addImport("asun", asun_mod);
+    const v17_tests = b.addTest(.{
+        .root_module = v17_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(v17_tests).step);
 }

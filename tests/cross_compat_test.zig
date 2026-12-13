@@ -7,23 +7,22 @@ fn freeStructStrings(comptime T: type, value: *const T, allocator: std.mem.Alloc
     const info = @typeInfo(T);
     switch (info) {
         .@"struct" => |s| {
-            inline for (s.fields) |field| {
-                const FT = field.type;
+            inline for (s.field_names, s.field_types) |field_name, FT| {
                 if (FT == []const u8 or FT == []u8) {
-                    const slice = @field(value, field.name);
+                    const slice = @field(value, field_name);
                     if (slice.len > 0) allocator.free(slice);
                 } else if (comptime isOptionalSlice(FT)) {
-                    if (@field(value, field.name)) |slice| {
+                    if (@field(value, field_name)) |slice| {
                         if (slice.len > 0) allocator.free(slice);
                     }
                 } else if (comptime isSliceOfStruct(FT)) {
-                    const slice = @field(value, field.name);
+                    const slice = @field(value, field_name);
                     for (slice) |*item| {
                         freeStructStrings(std.meta.Elem(FT), item, allocator);
                     }
                     if (slice.len > 0) allocator.free(slice);
                 } else if (comptime isSliceOfSlice(FT)) {
-                    const slice = @field(value, field.name);
+                    const slice = @field(value, field_name);
                     for (slice) |inner| {
                         if (comptime std.meta.Elem(FT) == []const u8 or std.meta.Elem(FT) == []u8) {
                             if (inner.len > 0) allocator.free(inner);
@@ -31,12 +30,12 @@ fn freeStructStrings(comptime T: type, value: *const T, allocator: std.mem.Alloc
                     }
                     if (slice.len > 0) allocator.free(slice);
                 } else if (@typeInfo(FT) == .@"struct") {
-                    const sub = &@field(value, field.name);
+                    const sub = &@field(value, field_name);
                     freeStructStrings(FT, sub, allocator);
                 } else if (@typeInfo(FT) == .optional) {
                     const Child = @typeInfo(FT).optional.child;
                     if (@typeInfo(Child) == .@"struct") {
-                        if (@field(value, field.name)) |*v| {
+                        if (@field(value, field_name)) |*v| {
                             freeStructStrings(Child, v, allocator);
                         }
                     }
@@ -767,7 +766,7 @@ test "matrix: nested optional typed" {
     const Profile = struct { name: []const u8, nick: ?[]const u8 };
     const User = struct { id: i64, profile: Profile };
     const input =
-        "[{id@int,profile@{name@str,nick@str?,score@float?},active@bool}]:(1,(Alice,ally,9.5),true),(2,(Bob,,),false)";
+        "[{id@int,profile@{name@str,nick@str,score@float},active@bool}]:(1,(Alice,ally,9.5),true),(2,(Bob,_,_),false)";
     const dst = try asun.decode([]User, input, alloc);
     defer freeSlice(User, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);
@@ -785,7 +784,7 @@ test "matrix: nested optional untyped" {
     const Profile = struct { name: []const u8, nick: ?[]const u8 };
     const User = struct { id: i64, profile: Profile };
     const input =
-        "[{id,profile@{name,nick,score},active}]:(1,(Alice,ally,9.5),true),(2,(Bob,,),false)";
+        "[{id,profile@{name,nick,score},active}]:(1,(Alice,ally,9.5),true),(2,(Bob,_,_),false)";
     const dst = try asun.decode([]User, input, alloc);
     defer freeSlice(User, dst, alloc);
     try testing.expectEqual(@as(usize, 2), dst.len);

@@ -152,7 +152,7 @@ pub fn main() !void {
         print("  with value: id={d} label={s}\n", .{ item_a.id, l });
     }
 
-    const input10b = "{id,label}:(2,)";
+    const input10b = "{id,label}:(2,_)";
     const item_b = try asun.decode(Item, input10b, gpa);
     print("  with null:  id={d} label={s}\n", .{ item_b.id, if (item_b.label) |l| l else "null" });
 
